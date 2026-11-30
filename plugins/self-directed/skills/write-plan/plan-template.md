@@ -24,6 +24,7 @@ One block per package:
 - **consumes:** the interfaces it uses from other packages (exact names, signatures, types).
 - **provides:** the interfaces others rely on (exact names, signatures, types).
 - **acceptance criteria:** checkable statements, each with the command and the output that means pass.
+- **steps (optional):** the work cut into one-action steps: write the failing test, run it to see it fail, implement, run it to see it pass, commit.
 - **dependencies:** the package ids it waits for, and whether it waits for the interface commit or the finished package.
 - **Leftover id range:** ids reserved for this package's leftovers (for example `L1-L9`), so parallel workers never collide.
 

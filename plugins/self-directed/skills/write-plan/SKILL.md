@@ -34,6 +34,7 @@ If the owner has not stated a level and the ask is large, ask once (manual secti
 ## What a step or criterion contains
 
 Enough that a worker can write exactly one reasonable thing, and no more.
+- Steps: cut each package's work into steps of one action: write the failing test, run it to see it fail, implement, run it to see it pass, commit.
 - A test: its name and its assertions, with the spec's exact values. Tests are written first and must fail through their assertion (manual section 4).
 - Code: the file, the exact signature, and any values the spec pins. The worker writes the body. Give a body only for an algorithm the signature and tests do not decide.
 - A check: the command to run and the output that means pass.
@@ -48,6 +49,7 @@ Run this yourself; it is not a subagent job.
 3. **Consistency:** names and types match across packages (a function called `clearLayers()` in one and `clearFullLayers()` in another is a bug).
 4. **Ownership:** no overlapping owned files within a wave; every file in the map has an owner.
 5. **Proportion:** a plan several times longer than its spec is a transcript. Cut bodies down to signatures and assertions.
+6. **Review focus:** each failure mode listed has a test in the owning package; an empty section means you checked.
 
 ## Handoff and execution
 
