@@ -13,8 +13,7 @@ case "$args" in
     *) out '{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":true,"endCursor":"C1"},"nodes":[{"id":"T1","isResolved":false,"path":"a","comments":{"nodes":[{"author":{"login":"rev"},"body":"one"}]}}]}}}}}';; esac;;
   *issues/*/comments*) out '[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"question?"}]';;
   *pulls/*/comments*|*pulls/*/reviews*) out '[]';;
-  *mergeStateStatus*) out '{"mergeStateStatus":"CLEAN"}';;
-  *"pr view"*) out '{"state":"OPEN","headRefOid":"abcdef1234567","mergeable":"MERGEABLE","reviewDecision":null,"statusCheckRollup":[],"url":"u"}';;
+  *"pr view"*) out '{"state":"OPEN","headRefOid":"abcdef1234567","mergeable":"MERGEABLE","reviewDecision":null,"statusCheckRollup":[],"url":"u","mergeStateStatus":"CLEAN","title":"t","isDraft":false}';;
   *) echo "stub gh: unhandled $args" >&2; exit 1;;
 esac
 STUB
