@@ -85,7 +85,7 @@ Rules:
 
 The skills ship with the plugin (`./install.sh plugin`). A manual-only install
 has none; then the table below is only a list of what is missing. Paths are
-relative to this file's directory; an agent without a Skill tool reads the file.
+relative to the directory of `orchestrate/AGENTS.md`, symlink resolved; an agent without a Skill tool reads the file.
 
 | Situation | Skill | Minimum level | Path |
 |---|---|---|---|
@@ -339,10 +339,9 @@ layer under test:**
   paths, resource limits, and what is production or off-limits.
 - **Isolate parallel work.** Each worker gets its own worktree or branch, its own
   port range, and its own DB or temp directory. Never modify the owner's
-  working tree, which may hold uncommitted work. First check whether you are
-  already in a worktree (`git rev-parse --git-dir` differs from
-  `--git-common-dir`, and you are not in a submodule); if so, use it and
-  make no second one inside it. Take a clean baseline there (§4, rung 0).
+  working tree, which may hold uncommitted work. If you are already in a linked worktree (`git rev-parse --git-dir` differs
+  from `--git-common-dir`, and you are not in a submodule), use it only if it was created for this task and no other agent is using it; otherwise create your own. Never create a worktree inside another.
+  Take a clean baseline in yours (§4, rung 0).
 - **Never touch production** or the owner's running services unless explicitly
   asked.
 - **Respect shared machines:** use `nice`, cap parallelism, and leave headroom
