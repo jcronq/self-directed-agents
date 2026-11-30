@@ -3,7 +3,9 @@
 HERE=$(cd "$(dirname "$0")" && pwd); SRC=${SRC:-$(cd "$HERE/../../.." && pwd)}; export SRC
 T=$SRC/tests/skills.test.sh; K=${MUT_DIR:-$(mktemp -d)/spt-mut}
 SK=$K/plugins/self-directed/skills; O=$SK/orchestrate
-m() { bash "$HERE/spt-fixture.sh" $K; echo "== MUTATION: $1"; shift; ( cd $K && eval "$@" ); KIT=$K /bin/bash $T | grep -A3 '^FAIL' | cut -c1-150; echo "   -> $(KIT=$K /bin/bash $T | tail -2 | head -1)"; }
+BAD=0
+m() { bash "$HERE/spt-fixture.sh" $K; local name=$1; echo "== MUTATION: $name"; shift; ( cd $K && eval "$@" ); local out; out=$(KIT=$K /bin/bash $T); echo "$out" | grep -A3 '^FAIL' | cut -c1-150; local n; n=$(echo "$out" | grep -c '^FAIL'); echo "   -> $n FAIL"
+  case "$name" in *"must stay green"*) [ "$n" -eq 0 ] || { echo "   !! control failed"; BAD=1; };; *) [ "$n" -gt 0 ] || { echo "   !! mutation not caught"; BAD=1; };; esac; }
 m "wrong name in test-first frontmatter" "sed -i '' 's/^name: test-first/name: testfirst/' $SK/test-first/SKILL.md"
 m "description one word changed (debug)" "sed -i '' 's/needs its cause/needs the cause/' $SK/debug/SKILL.md"
 m "description names Solid (write-plan)" "sed -i '' 's/^\(description: .*\)\$/\1 Solid only./' $SK/write-plan/SKILL.md"
@@ -25,7 +27,7 @@ m "residue superpowers: on a credit line is ignored (must stay green here)" "ech
 m "script copied into a skill" "echo 'echo hi' > $SK/debug/find-polluter.sh"
 m "executable md file" "chmod +x $SK/debug/root-cause-tracing.md"
 m "ts example copied" "echo x > $SK/debug/example.ts"
-m "credit line missing from AGENTS.md" "sed -i '' '/^Credits:/d' $O/AGENTS.md"
+m "credit line missing from AGENTS.md" "sed -i '' '/THIRD_PARTY_NOTICES/d' $O/AGENTS.md"
 m "credit path wrong in prompts" "sed -i '' 's#\.\./\.\./\.\./THIRD#../../THIRD#' $O/prompts/reviewer.md"
 m "index section removed" "sed -i '' '/^## 1b\./,/^| profile/d' $O/AGENTS.md"
 m "index misses a skill row" "sed -i '' '/| \`debug\` |/d' $O/AGENTS.md"
@@ -38,7 +40,9 @@ m "1a table header renamed" "sed -i '' 's#| Spike | Prototype | Solid | Autonomo
 m "1b moved after section 2" "bash -c 'cd $O; awk \"/^## 1b\\./{f=1} f&&/^## 2\\./{f=0} f{b=b \\\$0 \"\\n\";next} 1\" AGENTS.md > /dev/null; true'; sed -i '' 's/^## 1b\./## 3b./' AGENTS.md; sed -i '' 's/^## 1b\./## 3b./' $O/AGENTS.md"
 m "plan-template lacks critical path" "sed -i '' 's/Critical path, //' $SK/write-plan/plan-template.md"
 m "plan-template lacks owned_files" "sed -i '' 's/owned_files, //' $SK/write-plan/plan-template.md"
-m "orchestrate Plan drops a field, no pointer" "sed -i '' 's/critical path/schedule/g' $O/SKILL.md"
+m "orchestrate Plan drops a field, no pointer" "sed -i '' -e 's/critical path/schedule/g' -e 's#write-plan/plan-template.md#gone.md#g' $O/SKILL.md"
 m "design loses heavy rule" "sed -i '' 's/at most two/a few/Ig' $K/docs/superpowers-merge.md"
 m "design loses heavy word" "sed -i '' 's/heavy/light/g' $K/docs/superpowers-merge.md"
 m "syntax error in install.sh" "echo 'if then fi fi' >> $K/install.sh"
+[ "$BAD" -eq 0 ] || { echo "RESULT: some mutations were not caught"; exit 1; }
+echo "RESULT: every mutation fails at least one check, control stays green"
