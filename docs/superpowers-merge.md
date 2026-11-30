@@ -53,7 +53,7 @@ Four new kit skills. Everything else is either folded into an existing manual se
   - Checkbox task lists duplicate `HANDOFF.md` as the state record.
   - It plans tasks, where the kit plans packages with owned files and Leftover id ranges.
   - It saves under `docs/superpowers/plans/`.
-- **Adaptation.** Keep: file map before tasks, "no placeholders", exact names and tests, self-review, right-sized tasks. Replace the header with the kit's plan fields (effort level, package list, owned files, consumes and provides, waves, critical path, Leftover id ranges, acceptance criteria). Split the roles: the plan file says what to build and is stable; `HANDOFF.md` says where we are. Execute with `orchestrate`, or inline at Spike and Prototype (the one paragraph merged from executing-plans).
+- **Adaptation.** Keep: file map before tasks, "no placeholders", exact names and tests, self-review, right-sized tasks. Replace the header with the kit's plan fields (effort level, package list, owned files, consumes and provides, waves, critical path, Leftover id ranges, acceptance criteria). Split the roles: the plan file says what to build and is stable; `HANDOFF.md` says where we are. Execute with `orchestrate` at Solid and above, or hand it to one worker at Prototype (the one paragraph merged from executing-plans).
 
 ### 2.3 systematic-debugging
 
@@ -119,7 +119,7 @@ Four new kit skills. Everything else is either folded into an existing manual se
 - **What it does.** The inline version: the same agent executes the plan task by task, with a ledger and a final review.
 - **Overlap.** `prompts/worker.md`; the `orchestrate` skill's "Without it" path.
 - **Conflicts.** The kit's manager role (section 9) says the lead does not build at Autonomous.
-- **Adaptation.** Skip. One paragraph in `write-plan` says: at Spike and Prototype, one agent runs the plan itself; at Solid and above hand it to `orchestrate`.
+- **Adaptation.** Skip as a skill. One paragraph in `write-plan` says: at Prototype, hand the plan to one worker and the lead stays a manager; at Solid and above, hand it to `orchestrate`.
 
 ### 2.11 using-git-worktrees
 

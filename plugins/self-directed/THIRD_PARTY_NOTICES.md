@@ -34,12 +34,13 @@ SOFTWARE.
 | Kit file | Superpowers skill | What was changed |
 |---|---|---|
 | `skills/brainstorm/SKILL.md` | brainstorming | Reduced to questions about the owner's taste, one at a time; technical details are decided by the lead. Skipped at Spike, one short message at Prototype. Design doc location comes from the project profile. Visual companion dropped. |
-| `skills/write-plan/SKILL.md`, `plan-template.md` | writing-plans | Rewritten around the kit's packages, waves, owned files, Leftover id ranges and acceptance criteria. Short plan in the reply at Prototype, plan file at Solid and Autonomous. |
+| `skills/write-plan/SKILL.md`, `plan-template.md` | writing-plans, executing-plans (the one paragraph on who runs the plan) | Rewritten around the kit's packages, waves, owned files, Leftover id ranges and acceptance criteria. Short plan in the reply at Prototype, plan file at Solid and Autonomous. |
 | `skills/debug/SKILL.md`, `root-cause-tracing.md`, `defense-in-depth.md`, `condition-based-waiting.md` | systematic-debugging and its three supporting notes | Root-cause-first rule kept and tied to the evidence standard. Scaled by effort level. After three failed fixes it stops, reports and suggests an effort level. Code samples removed from the notes. |
 | `skills/test-first/SKILL.md`, `testing-anti-patterns.md` | test-driven-development and its anti-patterns note | Defers to the verification ladder below Solid. The order to delete code written before the test is removed. Anti-patterns kept as text. |
 | `skills/orchestrate/AGENTS.md` | verification-before-completion, receiving-code-review, requesting-code-review, using-git-worktrees, finishing-a-development-branch, dispatching-parallel-agents, subagent-driven-development, using-superpowers | Short merged rules only: claim-versus-proof table, brief-first review and rebuttal rule, existing-worktree check, answering outside reviewers, when not to parallelize, the skills index (section 1b), and a Credits note. |
 | `skills/orchestrate/prompts/_common.md`, `worker.md`, `revise.md`, `reviewer.md` | the same review, worktree and TDD skills | Pointers to the new skills, worktree detection, verify-then-rebut wording for revisions, brief-first reviewing. |
-| `skills/orchestrate/SKILL.md`, `skills/orchestrate/templates/HANDOFF.md` | brainstorming, writing-plans, executing-plans, finishing-a-development-branch | A `brainstorm` pointer, the plan fields moved to the `write-plan` template, two "Land and audit" checks, the `Ruling:` format and a status vocabulary. |
+| `skills/orchestrate/SKILL.md` | brainstorming, writing-plans, finishing-a-development-branch | A `brainstorm` pointer, the plan fields moved to the `write-plan` template, two "Land and audit" checks. |
+| `skills/orchestrate/templates/HANDOFF.md` | subagent-driven-development | The `Ruling:` format and a status vocabulary. |
 | `README.md` | writing-skills | A short "Writing a kit skill" note in "Improving it", and a credits line. |
 
 Superpowers skills not listed here (executing-plans as a skill, writing-skills as a skill, diagnosing-superpowers) were not adopted. Their ideas, where used, are in the files above.
