@@ -1,0 +1,561 @@
+=== 01 first pass (two comment pages, two thread pages, no reply from you): exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 02 unchanged: exit 0
+--- stderr
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 03 new comment: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: new comment or review"
+kind: pr-update
+---
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 04 reply from ME (not mailed): exit 0
+--- stderr
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 05 thread T1 resolved (not mailed): exit 0
+--- stderr
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 06 new thread: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review thread changed or new"
+kind: pr-update
+---
+thread T5 e.txt last by Rev: fresh thread
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T5 e.txt last by Rev: fresh thread
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 07 checks changed: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: checks changed"
+kind: pr-update
+---
+Head abcdef1. Checks: build=FAILURE; lint=IN_PROGRESS. https://example.test/o/r/pull/7
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=FAILURE; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T5 e.txt last by Rev: fresh thread
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 08 merge state changed: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: merge state changed"
+kind: pr-update
+---
+mergeStateStatus is now BLOCKED. https://example.test/o/r/pull/7
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=FAILURE; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+BLOCKED<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T5 e.txt last by Rev: fresh thread
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 09 new head, review decision and mergeable changed: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: new head 9999999"
+kind: pr-update
+---
+New commit on https://example.test/o/r/pull/7: head is now 9999999. Approvals on the old head may be dismissed; re-check before saying ready to merge.
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: checks changed"
+kind: pr-update
+---
+Head 9999999. Checks: build=FAILURE; lint=IN_PROGRESS. https://example.test/o/r/pull/7
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: review or mergeable changed"
+kind: pr-update
+---
+reviewDecision / mergeable: APPROVED / CONFLICTING. https://example.test/o/r/pull/7
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+9999999 build=FAILURE; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+9999999<eof>
+[./state-o_r-7/merge]
+BLOCKED<eof>
+[./state-o_r-7/review]
+APPROVED / CONFLICTING<eof>
+[./state-o_r-7/threads]
+thread T5 e.txt last by Rev: fresh thread
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 10 PR closed: mails once, exits 0: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7 is MERGED"
+kind: pr-update
+---
+https://example.test/o/r/pull/7 is MERGED. The watcher stops.
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+9999999 build=FAILURE; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+issue 5 Rev 2026-01-07T10:00:00Z: brand new comment
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+9999999<eof>
+[./state-o_r-7/merge]
+BLOCKED<eof>
+[./state-o_r-7/review]
+APPROVED / CONFLICTING<eof>
+[./state-o_r-7/threads]
+thread T5 e.txt last by Rev: fresh thread
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 11 failing gh: skip, no state, exit 1: exit 1
+--- stderr
+  stub gh: simulated failure
+  pr-watch: gh pr view failed; skipping this pass (no mail, no state written)
+--- tmp entries: 0
+--- state
+=== 12 baseline before a failing pass: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 13 failing gh after a baseline: skip: exit 1
+--- stderr
+  stub gh: simulated failure
+  pr-watch: gh pr view failed; skipping this pass (no mail, no state written)
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 14 MAIL_ROOT plus MAIL_TO, MAIL_ABOUT: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+about: chat-1
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+about: chat-1
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 15 GHE style REPO, fractional INTERVAL: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- tmp entries: 0
+--- state
+[./state-ghe.example.com_o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-ghe.example.com_o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-ghe.example.com_o_r-7/head]
+abcdef1<eof>
+[./state-ghe.example.com_o_r-7/merge]
+CLEAN<eof>
+[./state-ghe.example.com_o_r-7/review]
+none / MERGEABLE<eof>
+[./state-ghe.example.com_o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 16 ME from gh api user: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+abcdef1 build=SUCCESS; lint=IN_PROGRESS<eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+abcdef1<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
+=== 17 no mailbox: exit 2: exit 2
+--- stderr
+  pr-watch: set MAIL_BOX=<mailbox dir> (or MAIL_ROOT and MAIL_TO); wake mail goes to <box>/wake
+--- tmp entries: 0
+--- state
+=== 18 closed PR in loop mode (no ONCE): mails once, exits 0: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7 is MERGED"
+kind: pr-update
+---
+https://example.test/o/r/pull/7 is MERGED. The watcher stops.
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+9999999 <eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+9999999<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>
