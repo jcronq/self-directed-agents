@@ -31,7 +31,7 @@ env GH="$T/gh" PR=1 REPO=o/r ME=me STATE_DIR="$T/s2" bash "$S" 2>"$T/err"; rc=$?
 # --- api 2: ISSUE mode, validation, DELIVERY, SINGLE, BACKOFF, state files (tests/stubs) ---
 K="$(cd "$(dirname "$0")" && pwd)"; G="$K/stubs/gh"; J="$K/stubs/jira-api.py"
 fresh() { rm -rf "$T/box" "$T/state" "$T/gh.log" "$T/gh.log.n" "$T/jira.log" "$T/sleeps"; }
-go() { env GH="$G" GH_LOG="$T/gh.log" JIRA_LOG="$T/jira.log" REPO=o/r ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err" >"$T/out"; rc=$?
+go() { perl -e 'alarm 20; exec @ARGV' env GH="$G" GH_LOG="$T/gh.log" JIRA_LOG="$T/jira.log" REPO=o/r ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err" >"$T/out"; rc=$?
   nmail=$(find "$T/box/wake" -type f 2>/dev/null | wc -l | tr -d ' '); ncalls=0; [ -f "$T/gh.log" ] && ncalls=$(wc -l < "$T/gh.log" | tr -d ' '); }
 SD="$T/state/state-o_r-1"; ID="$T/state/state-o_r-issue-7"
 check "marker: pr-watch-api: 2 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 2$"'
