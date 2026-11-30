@@ -7,6 +7,9 @@ Package brief:
 Engineer's report (claims to verify, not to trust):
 {{report}}
 
+Check the brief first: does the change do what was asked, with nothing missing and nothing extra? Only then judge quality.
+If the engineer rebutted an earlier problem (in `unresolved`), answer the rebuttal with evidence. An unanswered blocker stays open.
+
 Stance: assume shortcuts were taken. Verify the claims yourself:
 - Read the code paths, not just the diff hunks.
 - Run the TARGETED tests for the diff. Don't re-run the full suite; check the reported counts are plausible and non-zero.

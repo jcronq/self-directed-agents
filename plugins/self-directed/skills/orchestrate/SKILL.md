@@ -25,6 +25,7 @@ The skill takes `effort` (`spike`, `prototype`, `solid` or `autonomous`, case-in
   If there isn't one, run the `project-profile` skill first. Don't orchestrate without a verification recipe.
 - If outside humans or bots review our PRs, ask once for their rules (thresholds, lenses, what blocks) and record them in the profile's "External reviewers' rules"; run them as a pre-review gate (manual §5).
 - Read the status document the profile names, the open issues, and `HANDOFF.md` if it exists.
+- If the goal is vague or has several possible designs, run the `brainstorm` skill first (at Solid and above); a small clear ask doesn't need it.
 - Bring up the environment the profile describes (start services; don't conclude they're unavailable).
 
 ## 1. Plan
@@ -32,9 +33,7 @@ The skill takes `effort` (`spike`, `prototype`, `solid` or `autonomous`, case-in
   packages in the same wave) and dependencies.
 - Default to an organization of agents (manual §9): one worker per package, never one per project. Design first:
   have an architect fix shared types, contracts and file ownership, and commit the interfaces before dependents start.
-- The plan output always states the **effort level**, and includes: the **package list** (id, owned_files, consumes, provides), the **dependencies**,
-  the **parallel launch waves** (a dependent package launches once its dependency's interface commit lands), and the
-  **critical path** (the chain that sets the finish time). Send it to the owner before launching.
+- The plan's fields (effort level, package list with owned files, consumes and provides, dependencies, launch waves, critical path, Leftover id ranges, acceptance criteria, live test plan) are defined in `../write-plan/plan-template.md`, the single source. Use the `write-plan` skill to produce it. Send the plan to the owner before launching.
 - Have an independent reviewer agent review the plan before building. A plan is work product too.
 - Record any defaults you chose in the decision log. Ask the owner only what the manual's §1 allows.
 
@@ -80,6 +79,8 @@ Push it right away as a draft PR if the profile allows pushing. The push doesn't
 
 ## 5. Land and audit
 - Merge per the profile's procedure, on real green CI only, after confirming CI's pass-count line. Before you say "ready to merge": no unresolved review threads, an approving review on the current head, required checks green on that head (manual §11). Reply to and resolve reviewer threads as you go, and run `scripts/pr-watch.sh` (next to `heavy.sh`; see `scripts/pr-watch.md`) for each PR you own (manual §8).
+- If your HEAD is detached in a harness-managed worktree, create a branch before you commit or merge from it.
+- After merging, the integrator re-runs the tests on the merged result (§4, rung 2).
 - Audit: list this effort's branches that aren't merged into the target, and check that their changes are actually
   on the target, line by line. Only then say "merged".
 - Restart or redeploy what the profile says should run on the target.
