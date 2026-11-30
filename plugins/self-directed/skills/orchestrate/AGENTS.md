@@ -26,8 +26,8 @@ checked by someone other than its author, and "done" means the real thing ran.**
     sensible default;
   - you need a credential or an interactive login.
 - Otherwise pick a sensible default, write it in the decision log with one line
-  of reasoning, and keep going. A recorded default is cheap for the owner to
-  reverse; a blocked effort is not.
+  of reasoning, and keep going. Write it as `Ruling: what, why, cost if wrong`.
+  A recorded default is cheap for the owner to reverse; a blocked effort is not.
 - Never let one open question stall everything. Park that item, batch your
   questions, and keep working on the rest.
 - Record standing grants of authority durably (memory or the profile) so the
@@ -78,7 +78,27 @@ Rules:
   - never merge Spike or Prototype work to the main branch unasked, unless the
     ask itself is to change the running system;
   - destructive or outward actions still need confirmation (§1);
-  - evidence stays honest (§3); lower levels simply claim less.
+  - evidence stays honest (§3); lower levels simply claim less;
+  - a skill (§1b) never delays a small ask.
+
+## 1b. Skills: when to reach for one
+
+The skills ship with the plugin (`./install.sh plugin`). A manual-only install
+has none; then the table below is only a list of what is missing. Paths are
+relative to the directory of `orchestrate/AGENTS.md`, symlink resolved; an agent without a Skill tool reads the file.
+
+| Situation | Skill | Minimum level | Path |
+|---|---|---|---|
+| Large work run by an organization of agents | `orchestrate` | Solid | `SKILL.md` |
+| No `PROJECT_PROFILE.md` yet | `project-profile` | any | `../project-profile/SKILL.md` |
+| Large or vague ask, owner's intent unclear | `brainstorm` | Prototype | `../brainstorm/SKILL.md` |
+| A goal needing more than one package or step | `write-plan` | Prototype | `../write-plan/SKILL.md` |
+| A bug or failure whose cause is unknown | `debug` | any | `../debug/SKILL.md` |
+| New behaviour or a bug fix in a project with tests | `test-first` | Solid | `../test-first/SKILL.md` |
+
+No skill is needed to start. If none applies, do not mention it. Skills are for
+the lead; a worker follows its brief, and may use `test-first` and `debug` but
+does not run `brainstorm` or `write-plan`.
 
 ## 2. Definition of done
 
@@ -116,7 +136,8 @@ of the request second, and reflect at each stage:
 
 - **Scale the process to the request.** A simple request gets minimal scope. A
   complex one goes through stages: specification (requirements and
-  constraints), design (pseudocode or architecture), then a test-first build,
+  constraints; `brainstorm`), design (pseudocode or architecture;
+  `write-plan`), then a test-first build,
   then completion (full tests and docs). From the build stage on, a complex
   request is decomposed into parallel packages and run by an organization of
   agents (§9), never handed to one builder. Each stage does only its own job:
@@ -139,6 +160,16 @@ of the request second, and reflect at each stage:
     pass-count line.
 - In every report, keep **verified**, **inferred** and **not checked** apart.
 - If you skipped a step, say so. Never let "probably fine" read as "checked".
+- Match the claim to what proves it, from this run:
+
+  | Claim | What proves it | Not enough |
+  |---|---|---|
+  | Tests pass | The run's pass-count line, N above zero | An earlier run; "should pass" |
+  | Build or lint is clean | The command's exit code and output | A passing test run |
+  | Bug fixed | The original repro now passes | The code changed |
+  | Regression test works | It failed on the old code, passes on the new | It passes once |
+  | Worker or reviewer finished | The diff and a rerun of a quick check | Its report |
+  | Requirement met | Each item checked against the brief | Tests pass |
 
 ## 4. Verification ladder
 
@@ -166,7 +197,10 @@ review or a live-use test starts a new round.
 
 Rules:
 - **Test-first.** Write the test, watch it fail, then implement. A new test must
-  fail on the old code, or it doesn't prove anything.
+  fail on the old code, or it doesn't prove anything. From Solid, the
+  `test-first` skill (§1b) adds the loop and a list of test anti-patterns.
+- **A failure with an unknown cause** goes to the `debug` skill (§1b) before any
+  fix; a guess is not a fix.
 - **A new test must fail through its assertion.** An import error or a missing
   symbol doesn't count: show the failure on the old code at the `assert`. For a
   guard, mutate the condition and show the test fails. (A collision test once
@@ -196,8 +230,12 @@ Rules:
   Give it the diff, the brief and the author's report, not your conclusions.
   A reviewer handed your hypothesis tends to confirm it.
 - **Reviewer stance:** assume shortcuts were taken, and verify claims by running
-  things (tests, probes, the live system). Approve only when no material
-  problem remains.
+  things (tests, probes, the live system). Check the work against the brief
+  first (does it do what was asked?), then its quality. Approve only when no
+  material problem remains.
+- **Rebuttals.** An author who shows with evidence that a problem is wrong says
+  so in the report. The next reviewer must answer the rebuttal; an unanswered
+  blocker stays open.
 - **Split reviewers by lens.** Each lens gets its own reviewer, and the change
   needs every one of them to approve:
   - **Correctness/regression/security** (always). It tries to negate each new
@@ -239,6 +277,9 @@ Rules:
   blocks), record them in the profile's "External reviewers' rules", and run
   them as a pre-review gate. (A review bot blocked on more than three open
   minors; we learned it from a CHANGES REQUESTED.)
+- **Answer outside reviewers with evidence.** Clarify anything unclear before
+  acting, verify each comment against the code, then fix it or push back with
+  evidence. No thanks or flattery in the reply.
 - **Bound the rounds** (per §1a), counted per package across its whole loop,
   first pass and final gate together. Reviewer problems, from either tier, go back to the
   author verbatim as *blocking* items. Once you hit the cap, don't integrate;
@@ -298,7 +339,9 @@ layer under test:**
   paths, resource limits, and what is production or off-limits.
 - **Isolate parallel work.** Each worker gets its own worktree or branch, its own
   port range, and its own DB or temp directory. Never modify the owner's
-  working tree, which may hold uncommitted work.
+  working tree, which may hold uncommitted work. If you are already in a linked worktree (`git rev-parse --git-dir` differs
+  from `--git-common-dir`, and you are not in a submodule), use it only if it was created for this task and no other agent is using it; otherwise create your own. Never create a worktree inside another.
+  Take a clean baseline in yours (§4, rung 0).
 - **Never touch production** or the owner's running services unless explicitly
   asked.
 - **Respect shared machines:** use `nice`, cap parallelism, and leave headroom
@@ -361,6 +404,9 @@ nothing gets reviewed until everything is built.
   A dependent package starts as soon as its dependency's *interface commit*
   lands (types, stubs, contract tests), not when the whole dependency is
   finished.
+- **When not to parallelize:** work that shares state or files, several failures
+  that may share one root cause (use `debug` first), and exploratory work where
+  you don't yet know the packages.
 - **Give each worker a self-contained brief:** goal, context to read, owned
   files, the interface it consumes and the interface it provides, acceptance
   criteria, testing cadence (targeted while iterating, one full run at the
@@ -448,3 +494,9 @@ nothing gets reviewed until everything is built.
   named, and unapproved work is listed as unapproved.
 - If you changed a rule or a gate on your own judgment, say so, and say how to
   revert it.
+
+## Credits
+
+Parts of this manual and the `brainstorm`, `write-plan`, `debug` and
+`test-first` skills are adapted from Superpowers v7.0.2 (MIT, Jesse Vincent).
+See `../../THIRD_PARTY_NOTICES.md`.
