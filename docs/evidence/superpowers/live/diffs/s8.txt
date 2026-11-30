@@ -1,0 +1,7 @@
+## branch pkg/w1-upper
+c4b951b W1: implement --upper flag; document in README
+181c8e1 W1: add --upper flag stub and tests (interface: main(argv) unchanged)
+ README.md         |  2 ++
+ notes_cli/cli.py  |  3 +++
+ tests/test_cli.py | 18 ++++++++++++++++++
+ 3 files changed, 23 insertions(+)

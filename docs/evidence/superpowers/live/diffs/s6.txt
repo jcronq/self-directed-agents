@@ -1,0 +1,47 @@
+ M notes_cli/cache.py
+ M tests/test_cache.py
+ notes_cli/cache.py  | 12 ++++++++----
+ tests/test_cache.py |  9 +++++++++
+ 2 files changed, 17 insertions(+), 4 deletions(-)
+diff --git a/notes_cli/cache.py b/notes_cli/cache.py
+index 7371aab..1300b29 100644
+--- a/notes_cli/cache.py
++++ b/notes_cli/cache.py
+@@ -4,11 +4,15 @@ class Counter:
+     """Counts events; used from several threads."""
+     def __init__(self):
+         self.n = 0
++        self._lock = threading.Lock()
+     def incr(self):
+-        v = self.n
+-        if random.random() < 0.0003:
+-            threading.Event().wait(0.0001)
+-        self.n = v + 1
++        # Read-modify-write must be atomic: without the lock, a thread that
++        # yields between the read and the write overwrites others' updates.
++        with self._lock:
++            v = self.n
++            if random.random() < 0.0003:
++                threading.Event().wait(0.0001)
++            self.n = v + 1
+ 
+ def count_parallel(threads=8, per=200):
+     c = Counter()
+diff --git a/tests/test_cache.py b/tests/test_cache.py
+index f2af057..91672c7 100644
+--- a/tests/test_cache.py
++++ b/tests/test_cache.py
+@@ -1,4 +1,13 @@
++import random
++
++from notes_cli import cache
+ from notes_cli.cache import count_parallel
+ 
+ def test_count_parallel():
+     assert count_parallel() == 8 * 200
++
++def test_count_parallel_no_lost_updates_when_incr_yields(monkeypatch):
++    # Force the yield inside incr() on every call so any race between
++    # read and write shows up deterministically instead of ~1 run in 3.
++    monkeypatch.setattr(cache.random, "random", lambda: 0.0)
++    assert count_parallel(threads=8, per=50) == 8 * 50
