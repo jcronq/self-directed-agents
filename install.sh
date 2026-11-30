@@ -4,6 +4,7 @@
 set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MANUAL="$KIT/AGENTS.md"
+SKILLS="$KIT/plugins/self-directed/skills"
 BEGIN="<!-- self-directed-agents:begin -->"
 END="<!-- self-directed-agents:end -->"
 
@@ -41,10 +42,14 @@ while [ $# -gt 0 ]; do
     claude)  # Claude Code: import the manual into the user-level CLAUDE.md (no account features needed)
       echo "Claude Code (global):"
       add_block "$HOME/.claude/CLAUDE.md" "@$MANUAL"
-      link_heavy ;;
+      link_heavy
+      echo "  NOTE: the manual import brings only the manual and its skills index, not the skills."
+      echo "  Install the skills with the plugin: ./install.sh plugin"
+      echo "  (in Claude Code: /plugin install self-directed@self-directed-agents)"
+      echo "  or read them at $SKILLS/" ;;
     codex)   # Codex CLI and other AGENTS.md readers: no import syntax, so reference by absolute path
       echo "Codex (global):"
-      add_block "$HOME/.codex/AGENTS.md" "Follow the operating manual at $MANUAL for all self-directed work. Read it at the start of every task." ;;
+      add_block "$HOME/.codex/AGENTS.md" "Follow the operating manual at $MANUAL for all self-directed work. Read it at the start of every task. Its skills (brainstorm, write-plan, debug, test-first, orchestrate, project-profile) are plain markdown in $SKILLS/ : read the one that fits." ;;
     project) # Seed a repo with a profile template and point its agent instructions at it
       shift; DIR="${1:?project needs a directory}"
       echo "Project $DIR:"
@@ -66,6 +71,7 @@ while [ $# -gt 0 ]; do
 In Claude Code, run:
   /plugin marketplace add $KIT        (or the git URL of this repo)
   /plugin install self-directed@self-directed-agents
+It installs six skills: orchestrate, project-profile, brainstorm, write-plan, debug, test-first.
 MSG
       ;;
     *) echo "unknown target: $1"; exit 1 ;;
