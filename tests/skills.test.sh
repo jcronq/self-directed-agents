@@ -57,7 +57,7 @@ INDEX_RE='^(\.\./[a-z-]+/SKILL\.md|SKILL\.md)$'
 index_section() { awk '/^## 1b\./{f=1;next} f&&/^## /{exit} f' "$MAN"; }
 index_rows() { index_section | awk -F'|' 'NF>=6&&$5~/SKILL\.md/{for(i=2;i<=5;i++){gsub(/`/,"",$i);gsub(/^ +| +$/,"",$i)} print $3 "\t" $4 "\t" $5}'; }
 c_index_exists() { index_section | grep -q . || { echo "no section '## 1b.' in the manual"; return 1; }
-  local a b c; a=$(grep -n '^## 1a\.' "$MAN" | cut -d: -f1); b=$(grep -n '^## 1b\.' "$MAN" | cut -d: -f1); c=$(grep -n '^## 2\.' "$MAN" | cut -d: -f1)
+  local a b c; a=$(grep -n '^## 1a\.' "$MAN" | cut -d: -f1); b=$(grep -n '^## 1b\.' "$MAN" | cut -d: -f1); c=$(grep -n '^## 2\.' "$MAN" | head -1 | cut -d: -f1)
   [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ] || { echo "1b is not between 1a and 2 (1a:$a 1b:$b 2:$c)"; return 1; }; }
 c_index_set() { index_section | grep -q . || { echo "no section '## 1b.'"; return 1; }
   eq "$(index_rows | cut -f1 | sort | tr '\n' ' ')" "$(skill_dirs | sort | tr '\n' ' ')"; }
