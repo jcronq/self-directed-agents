@@ -19,8 +19,8 @@ If you didn't watch the test fail, you don't know it tests the right thing.
 |---|---|
 | Spike | Not used. Smoke check. |
 | Prototype | Not used. Main-path tests, first if cheap (the ladder). |
-| Solid | The loop below for every behaviour change and bug fix. Full suite once per round. |
-| Autonomous | The same, plus a mutation shown failing for each guard, and the evidence kept for review. |
+| Solid | The loop below for every behaviour change and bug fix, with a mutation shown failing for each guard. Targeted tests while iterating; the full suite once at the end. |
+| Autonomous | The same, and the evidence (failures at the assertion, mutations, counts) kept for review. |
 
 ## The loop
 
@@ -30,7 +30,7 @@ The ladder already sets the rules: test-first, a new test must fail through its 
    - It passes at once: it tests existing behaviour. Fix the test.
    - It errors: fix the error and rerun until it fails properly.
 2. **Green.** Write the simplest code that passes. Add nothing the test does not ask for.
-3. **Verify green.** The test passes, and so does the project's suite, not just your file. Name every failure the run shows in your report, even one you did not cause. Quote counts from this run (manual section 3).
+3. **Verify green.** Run the targeted tests: the ones you touched and the tests of modules you touched. They pass. Don't run the full suite on every iteration. Run it once at the end of your package (once per round), through `heavy`, per the ladder. Name every failure that run shows in your report, even one you did not cause. Quote counts from this run (manual section 3).
 4. **Refactor,** only when green: remove duplication, improve names, extract helpers. Add no behaviour.
 5. Repeat for the next behaviour.
 
