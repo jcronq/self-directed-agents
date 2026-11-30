@@ -32,7 +32,7 @@ State the level in your first line, per the manual's "Effort level" section. If 
 
 1. **Look before you ask.** Read the project profile, the code and any spec, plan or handoff the owner pointed at, until you can say how the relevant parts work today and what the change would touch. Never ask what the project already answers or reopen what the owner has decided.
 2. **Play it back.** About 200 words: what they want, who it is for and why, as far as they said it, and what you found that bears on it (a constraint, a conflict, a cheaper path). Only what they said goes in as theirs; what you filled in is marked as your proposal with a reason. End with one line inviting corrections.
-3. **Ask about the why,** if they have not said it: one open question in their own terms, with no options attached. After that, ask only taste questions, one at a time. Make each specific to their project and say what the answer would change. A proposal they can correct often beats a question. When they say "just guess", propose something concrete.
+3. **Ask about the why** only when they have not said it and no sensible default exists. Propose one first (your best reading of the why, marked as yours). If you must ask, make it one open question in their own terms, with no options attached. After that, ask only taste questions, one at a time. Make each specific to their project and say what the answer would change. A proposal they can correct often beats a question. When they say "just guess", propose something concrete.
 4. **Show, don't tell.** Where the look or the flow is theirs to decide, sketch a few lines of text. No servers, no mockup tools.
 5. **Lay out the approaches** in a message of their own: the two or three real alternatives, grounded in the project, with what each trades off. Recommend one and say why. If there is one sensible way, say so and why the others fail. If the owner has handed you the how, say you will go with your pick.
 6. **Size the work.** A small change gets a short design. A project gets the full one. If it is really several independent projects, agree an order and run this skill once per project.
@@ -50,7 +50,7 @@ State the level in your first line, per the manual's "Effort level" section. If 
 
 ## Gate
 
-Do not build until the design exists: no product code, scaffolding or installs. Reading and exploring are fine. At Solid, if the owner is present, show the design and take their word. At Autonomous the reviewer replaces waiting on the owner, except where the manual's "Authority and decisions" says to ask (irreversible or outward actions, credentials).
+Do not build until the design exists: no product code, scaffolding or installs. Reading and exploring are fine. At Solid, the one independent design review is the gate. Show the design to the owner as information; do not wait for approval. At Autonomous the reviewer replaces waiting on the owner, except where the manual's "Authority and decisions" says to ask (irreversible or outward actions, credentials).
 
 If the owner says "just do it", this skill is done. State any significant how-it-gets-made choice in one line and go on by the normal workflow.
 
