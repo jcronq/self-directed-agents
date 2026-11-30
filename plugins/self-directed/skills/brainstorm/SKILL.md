@@ -64,7 +64,7 @@ If the work grows mid-task, stop, say so, and suggest a higher effort level. Not
 | "I'll offer a menu of what they might want" | Options steer. Get them describing first. |
 | "I'll fill in sensible defaults" | Good. Say them out loud; a default they never heard is one they could not reject. |
 | "I've got their answers, so I'll write the doc" | Lay out the approaches first, in a message of their own. |
-| "They said it sounds good to the idea" | Approval covers what you showed them. A design you have not written is not approved. |
+| "They said the idea sounds good" | Approval covers what you showed them. A design you have not written is not approved. |
 | "This is a small ask, but let me run the skill anyway" | A small clear ask gets no design conversation. Do it. |
 | "The owner has not answered, so I will wait" | At Autonomous, park the question, decide a `Ruling:` and keep going. |
 
