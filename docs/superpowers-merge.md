@@ -218,10 +218,10 @@ Descriptions state only when to use the skill and when not to. They never descri
 
 | Dir and `name` | Minimum level (index) | `description` (frontmatter, exact) |
 |---|---|---|
-| `brainstorm` | Prototype | `Use when an ask is large, ambiguous or new-feature work and the owner's intent is unclear. Not for small clear asks (a typo, a one-file fix, a config tweak) and not for technical details the lead can decide itself.` |
-| `write-plan` | Prototype | `Use when a goal needs more than one package or step and a plan must exist before building. Not for a single small change.` |
-| `debug` | any | `Use when a bug, test failure or unexpected behaviour needs its cause found before a fix. Not needed for an obvious one-line fix with a clear error.` |
-| `test-first` | Solid | `Use when adding new behaviour or fixing a bug that needs a test, in work that has a test suite. Not for throwaway spikes or prototypes.` |
+| `brainstorm` | Prototype | `Use when asked to add a feature, build something, or make a change whose shape is vague (add a feature, build something, make it better) and what the owner wants is unclear. Not for small clear asks (a typo, a one-file fix, a config tweak) or details the lead can decide.` |
+| `write-plan` | Prototype | `Use when work spans several files, steps or packages, before building, so a plan exists first. Not for a single small change.` |
+| `debug` | any | `Use when a test fails or is flaky, something crashes, a bug is intermittent, or a result is wrong and the cause is not proven. Not needed for an obvious one-line fix with a clear error.` |
+| `test-first` | Solid | `Use when implementing a feature or fixing a bug in a repo that has tests, before writing the code. Not for throwaway spikes or prototypes, or for small asks.` |
 
 Interface decision: **no stub commit is needed.** The contract above is a table of strings that every package reads from this file. Stub skill directories would ship half-built skills in the plugin, which is worse than the risk they remove. The tests package encodes the contract (section 6, package T) before anything is built.
 

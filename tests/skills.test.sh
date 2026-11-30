@@ -8,10 +8,10 @@ NEW="brainstorm write-plan debug test-first"
 fails=0; passes=0
 
 desc_of() { case $1 in
-  brainstorm) echo "Use when an ask is large, ambiguous or new-feature work and the owner's intent is unclear. Not for small clear asks (a typo, a one-file fix, a config tweak) and not for technical details the lead can decide itself.";;
-  write-plan) echo "Use when a goal needs more than one package or step and a plan must exist before building. Not for a single small change.";;
-  debug) echo "Use when a bug, test failure or unexpected behaviour needs its cause found before a fix. Not needed for an obvious one-line fix with a clear error.";;
-  test-first) echo "Use when adding new behaviour or fixing a bug that needs a test, in work that has a test suite. Not for throwaway spikes or prototypes.";; esac; }
+  brainstorm) echo "Use when asked to add a feature, build something, or make a change whose shape is vague (add a feature, build something, make it better) and what the owner wants is unclear. Not for small clear asks (a typo, a one-file fix, a config tweak) or details the lead can decide.";;
+  write-plan) echo "Use when work spans several files, steps or packages, before building, so a plan exists first. Not for a single small change.";;
+  debug) echo "Use when a test fails or is flaky, something crashes, a bug is intermittent, or a result is wrong and the cause is not proven. Not needed for an obvious one-line fix with a clear error.";;
+  test-first) echo "Use when implementing a feature or fixing a bug in a repo that has tests, before writing the code. Not for throwaway spikes or prototypes, or for small asks.";; esac; }
 level_of() { case $1 in brainstorm|write-plan) echo prototype;; debug) echo any;; test-first) echo solid;; esac; }
 source_of() { case $1 in brainstorm) echo brainstorming;; write-plan) echo writing-plans;; debug) echo systematic-debugging;; test-first) echo test-driven-development;; esac; }
 refs_of() { case $1 in write-plan) echo plan-template.md;; debug) echo "root-cause-tracing.md defense-in-depth.md condition-based-waiting.md";; test-first) echo testing-anti-patterns.md;; esac; }

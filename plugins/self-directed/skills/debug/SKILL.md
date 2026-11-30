@@ -1,6 +1,6 @@
 ---
 name: debug
-description: Use when a bug, test failure or unexpected behaviour needs its cause found before a fix. Not needed for an obvious one-line fix with a clear error.
+description: Use when a test fails or is flaky, something crashes, a bug is intermittent, or a result is wrong and the cause is not proven. Not needed for an obvious one-line fix with a clear error.
 ---
 
 # Debug

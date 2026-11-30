@@ -1,6 +1,6 @@
 ---
 name: brainstorm
-description: Use when an ask is large, ambiguous or new-feature work and the owner's intent is unclear. Not for small clear asks (a typo, a one-file fix, a config tweak) and not for technical details the lead can decide itself.
+description: Use when asked to add a feature, build something, or make a change whose shape is vague (add a feature, build something, make it better) and what the owner wants is unclear. Not for small clear asks (a typo, a one-file fix, a config tweak) or details the lead can decide.
 ---
 
 # Brainstorm

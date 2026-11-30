@@ -96,9 +96,13 @@ relative to the directory of `orchestrate/AGENTS.md`, symlink resolved; an agent
 | A bug or failure whose cause is unknown | `debug` | any | `../debug/SKILL.md` |
 | New behaviour or a bug fix in a project with tests | `test-first` | Solid | `../test-first/SKILL.md` |
 
-No skill is needed to start. If none applies, do not mention it. Skills are for
-the lead; a worker follows its brief, and may use `test-first` and `debug` but
-does not run `brainstorm` or `write-plan`.
+When a situation in the table applies and the effort level is at or above its
+minimum, the lead invokes that skill with the Skill tool before its first edit
+(an agent without a Skill tool reads the file). The manual gives the rule; the
+skill gives the procedure. Below the minimum level, or for a small clear ask,
+invoke nothing and do not mention skills: a skill never delays a small ask.
+Skills are for the lead; a worker follows its brief, and may use `test-first`
+and `debug` but does not run `brainstorm` or `write-plan`.
 
 ## 2. Definition of done
 

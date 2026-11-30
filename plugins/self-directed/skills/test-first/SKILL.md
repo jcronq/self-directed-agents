@@ -1,6 +1,6 @@
 ---
 name: test-first
-description: Use when adding new behaviour or fixing a bug that needs a test, in work that has a test suite. Not for throwaway spikes or prototypes.
+description: Use when implementing a feature or fixing a bug in a repo that has tests, before writing the code. Not for throwaway spikes or prototypes, or for small asks.
 ---
 
 # Test first

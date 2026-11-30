@@ -1,6 +1,6 @@
 ---
 name: write-plan
-description: Use when a goal needs more than one package or step and a plan must exist before building. Not for a single small change.
+description: Use when work spans several files, steps or packages, before building, so a plan exists first. Not for a single small change.
 ---
 
 # Write a plan
