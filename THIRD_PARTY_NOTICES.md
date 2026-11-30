@@ -1,0 +1,1 @@
+plugins/self-directed/THIRD_PARTY_NOTICES.md

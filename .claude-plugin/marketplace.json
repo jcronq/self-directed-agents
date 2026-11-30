@@ -5,7 +5,7 @@
     {
       "name": "self-directed",
       "source": "./plugins/self-directed",
-      "description": "Self-directed, test-to-completion agent work: project profiles, reviewed multi-agent builds, and live use-test acceptance gates."
+      "description": "Self-directed, test-to-completion agent work: project profiles, reviewed multi-agent builds, and live use-test acceptance gates, plus the skills brainstorm, write-plan, debug and test-first (adapted from Superpowers, MIT)."
     }
   ]
 }

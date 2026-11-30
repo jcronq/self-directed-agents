@@ -19,6 +19,8 @@ It came down to five habits:
 5. **Corrections become rules,** written as rule / Why / How to apply, and pushed into the prompts agents
    actually receive.
 
+Credits: several skills and rules are adapted from [Superpowers](https://github.com/obra/superpowers) by Jesse Vincent (MIT). See `THIRD_PARTY_NOTICES.md`.
+
 Work is organized the way a team would: a lead plans, an architect fixes interfaces, one worker builds each
 package in parallel, reviewers gate each package as it finishes, and an integrator merges them (manual §9).
 
@@ -30,13 +32,16 @@ package in parallel, reviewers gate each package as it finishes, and an integrat
 | `templates/PROJECT_PROFILE.md` | Per-repo facts: verification recipe, use-test interface, invariants, environment, off-limits | Any agent |
 | `templates/HANDOFF.md`, `templates/memory-note.md` | Resume a long effort on a fresh session or host; record a correction | Any agent |
 | `prompts/` + `schemas.md` | Role prompts (worker, lens reviewers: correctness, architecture, UX, documentation truth; final reviewer, use tester, triage, integrator) and the report schemas | Any orchestrator, or by hand |
-| `plugins/self-directed/` | Claude Code plugin: `orchestrate` and `project-profile` skills, plus two Workflow scripts (`reviewed-build`, `acceptance-gate`) | Claude Code |
+| `plugins/self-directed/` | Claude Code plugin: `orchestrate`, `project-profile`, `brainstorm`, `write-plan`, `debug` and `test-first` skills, plus two Workflow scripts (`reviewed-build`, `acceptance-gate`) | Claude Code |
 | `plugins/self-directed/skills/orchestrate/scripts/pr-watch.sh` (docs in `pr-watch.md`; `pr-watch` on PATH after `install.sh claude`) | PR watcher: wakes the agent on new heads, checks, reviews, comments, unresolved threads and merge-state changes, and reports already-unanswered comments at start | `gh`, `jq`, bash |
 | `tests/workflows.test.mjs` | Control-flow tests for the Workflow scripts with a mocked `agent()` (`node tests/workflows.test.mjs`) | Node |
+| `tests/skills.test.sh` | Offline checks of the skills: names, descriptions, credit lines, notice text, no leftover Superpowers residue (`bash tests/skills.test.sh`) | bash |
 | `tests/pr-watch.test.sh` | Offline test of the PR watcher with a stub `gh` (`bash tests/pr-watch.test.sh`) | bash |
+| `plugins/self-directed/skills/{brainstorm,write-plan,debug,test-first}/` | Four skills adapted from Superpowers: turn a vague big ask into a design, write a plan in the kit's package shape, find a root cause before fixing, test first. Each is scaled by effort level and never delays a small ask | Claude Code (plugin), or read as markdown |
+| `THIRD_PARTY_NOTICES.md` | Superpowers MIT notice and what was adapted, file by file | Any |
 | `extras/stop-evidence-hook/` | Optional Stop hook that bounces "done" claims made without evidence | Claude Code |
 
-`AGENTS.md`, `prompts/`, `schemas.md` and the files in `templates/` are symlinks into the plugin, so
+`AGENTS.md`, `prompts/`, `schemas.md`, `THIRD_PARTY_NOTICES.md` and the files in `templates/` are symlinks into the plugin, so
 there's one copy of each. On Windows, clone with `core.symlinks=true`.
 
 **Effort scale.** Every request runs at a stated effort level, named Spike, Prototype, Solid or Autonomous (from least to most effort), that sets how thorough design, review, fixing, live testing and integration are (manual §1a). The owner's level always wins and is final. If it is unstated, the lead guesses it for small, clear asks (usually Spike or Prototype, stated in its first line with how to change it) and starts at once, and asks once for large, ambiguous or high-stakes asks; nothing escalates silently. Both Workflow scripts require an explicit `effort` arg (`spike`, `prototype`, `solid` or `autonomous`, case-insensitive; 1–4 still accepted), which the lead decides and passes (the scripts never guess), and throw without one; it sets the defaults for lenses, review rounds, final gate and live-run depth, and explicit args still override. Callers written before the scale must now pass `effort` (`autonomous` reproduces their old behaviour).
@@ -48,7 +53,7 @@ there's one copy of each. On Windows, clone with `core.symlinks=true`.
 ```bash
 git clone <this repo> ~/dev/self-directed-agents
 cd ~/dev/self-directed-agents
-./install.sh claude              # import the manual into ~/.claude/CLAUDE.md
+./install.sh claude              # import the manual into ~/.claude/CLAUDE.md (index only; skills come from the plugin)
 ./install.sh codex               # reference it from ~/.codex/AGENTS.md
 ./install.sh project ~/dev/myrepo   # seed PROJECT_PROFILE.md in a repo
 ./install.sh plugin              # prints the /plugin commands for the skills and workflows
@@ -79,3 +84,11 @@ a goal with authority. For example: "Ship X. You run it; ask only about irrevers
 When an agent fails in a new way, or the owner corrects one, add the lesson to the manual if it's generic,
 or to the profile if it's specific to the repo. Then update the prompt or schema that should have prevented
 it. A rule that no prompt carries doesn't change behavior.
+
+### Writing a kit skill
+
+Adapted from Superpowers' `writing-skills`. Three points:
+
+- The `description` says when to use the skill and when not to. It never lists the steps, because a model that reads the steps follows them and skips the body.
+- Test a skill with a scenario that fails without it. Run the scenario first, write the skill, then run it again.
+- Keep rationalization tables: they list the excuses an agent gives for skipping a rule, with the answer to each.
