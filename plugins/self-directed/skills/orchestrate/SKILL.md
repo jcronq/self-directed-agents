@@ -5,6 +5,8 @@ description: Run self-directed, multi-agent delivery of a goal to verified compl
 
 # Orchestrate: deliver a goal to verified completion
 
+Adapted from Superpowers v7.0.2 (commit 22f0b46), skill "subagent-driven-development, dispatching-parallel-agents, finishing-a-development-branch", by Jesse Vincent, MIT. See ../../THIRD_PARTY_NOTICES.md.
+
 Follow the operating manual, `AGENTS.md` next to this file, throughout. Read it now if it is not already in your instructions. This skill is its procedure.
 The other files referenced below sit next to this SKILL.md too: `prompts/`, `schemas.md`, `workflows/`, `templates/`.
 
@@ -25,7 +27,7 @@ The skill takes `effort` (`spike`, `prototype`, `solid` or `autonomous`, case-in
   If there isn't one, run the `project-profile` skill first. Don't orchestrate without a verification recipe.
 - If outside humans or bots review our PRs, ask once for their rules (thresholds, lenses, what blocks) and record them in the profile's "External reviewers' rules"; run them as a pre-review gate (manual §5).
 - Read the status document the profile names, the open issues, and `HANDOFF.md` if it exists.
-- If the goal is vague or has several possible designs, run the `brainstorm` skill first (at Solid and above); a small clear ask doesn't need it.
+- If the owner's intent is unclear, run the `brainstorm` skill first (manual §1b).
 - Bring up the environment the profile describes (start services; don't conclude they're unavailable).
 
 ## 1. Plan
@@ -80,7 +82,7 @@ Push it right away as a draft PR if the profile allows pushing. The push doesn't
 ## 5. Land and audit
 - Merge per the profile's procedure, on real green CI only, after confirming CI's pass-count line. Before you say "ready to merge": no unresolved review threads, an approving review on the current head, required checks green on that head (manual §11). Reply to and resolve reviewer threads as you go, and run `scripts/pr-watch.sh` (next to `heavy.sh`; see `scripts/pr-watch.md`) for each PR you own (manual §8).
 - If your HEAD is detached in a harness-managed worktree, create a branch before you commit or merge from it.
-- After merging, the integrator re-runs the tests on the merged result (§4, rung 2).
+- After merging, the integrator re-runs the tests on the merged result through `heavy` (§4, rung 2).
 - Audit: list this effort's branches that aren't merged into the target, and check that their changes are actually
   on the target, line by line. Only then say "merged".
 - Restart or redeploy what the profile says should run on the target.

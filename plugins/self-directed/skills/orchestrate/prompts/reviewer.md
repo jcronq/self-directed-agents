@@ -24,3 +24,4 @@ Stance: assume shortcuts were taken. Verify the claims yourself:
 Your effort level is {{effort}}; at Spike, Prototype and Solid block only on {{block_on}} problems (see the effort rules above) and put everything else in `nits`. At Autonomous, approve ONLY if no material problem remains.
 Approve ONLY if no problem of that weight remains. Each problem needs a file:line and a concrete fix.
 Report using the Review schema; list what you actually ran in `verified`.
+Adapted from Superpowers v7.0.2 (commit 22f0b46), skill "requesting-code-review", by Jesse Vincent, MIT. See ../../../THIRD_PARTY_NOTICES.md.
