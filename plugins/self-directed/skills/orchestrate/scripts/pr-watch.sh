@@ -7,7 +7,8 @@
 set -u
 R=${REPO:?set REPO=owner/name}
 if [ -n "${PR:-}" ] && [ -n "${ISSUE:-}" ]; then echo "pr-watch: set PR or ISSUE, not both" >&2; exit 2; fi
-if [ -n "${ISSUE:-}" ]; then MODE=issue; N=$ISSUE; else MODE=pr; N=${PR:?set PR=<number> (or ISSUE=<number>)}; fi
+if [ -n "${ISSUE:-}" ]; then MODE=issue; N=$ISSUE; else MODE=pr; N=${PR:-}; fi
+[ -n "$N" ] || { echo "pr-watch: set PR=<number> (or ISSUE=<number>)" >&2; exit 2; }
 PR=$N
 GH=${GH:-gh}                                               # the gh binary; point at a stub to simulate failures
 ME=${ME:-$("$GH" api user --jq .login 2>/dev/null)}        # your own GitHub login: its comments are not reported
@@ -137,7 +138,8 @@ jira_meta() { # sets JSTATUS and JTITLE from a cache refreshed at most every JIR
 jira_comments() { # sets jc to "<id> <author>" lines of comments by anyone but JIRA_ME; returns 1 on failure
   jc=""
   if [ -n "$JIRA" ] && [ -n "$JIRA_API_SCRIPT" ]; then
-    jc=$(python3 "$JIRA_API_SCRIPT" get "/rest/api/3/issue/$JIRA/comment?orderBy=created&maxResults=100" | jq -r --arg me "$JIRA_ME" '.comments[]|select(.author.displayName!=$me)|"\(.id) \(.author.displayName)"') || { fail "jira"; return 1; }
+    jc=$(python3 "$JIRA_API_SCRIPT" get "/rest/api/3/issue/$JIRA/comment?orderBy=created&maxResults=100") || { fail "jira"; return 1; }
+    jc=$(jq -r --arg me "$JIRA_ME" '.comments[]|select(.author.displayName!=$me)|"\(.id) \(.author.displayName)"' <<<"$jc") || { fail "jira"; return 1; }
   fi
   return 0
 }

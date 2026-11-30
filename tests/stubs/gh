@@ -1,0 +1,28 @@
+#!/bin/bash
+# Stub gh for tests/pr-watch.test.sh. Every call is appended to $GH_LOG (one line of arguments).
+# GH_PLAN: space-separated outcome per `pr view` or `issue view` call (o open, c closed, m merged, f fail); the last one repeats.
+# GH_ISSUE_COMMENTS, GH_LABELS, GH_ASSIGNEES: JSON fixtures; GH_CHECKS: statusCheckRollup JSON.
+[ -n "${GH_LOG:-}" ] && echo "$*" >> "$GH_LOG"
+args="$*"; jqf=""; prev=""; for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; prev=$a; done
+out() { if [ -n "$jqf" ]; then printf '%s' "$1" | jq -r "$jqf"; else printf '%s' "$1"; fi; }
+plan() { # -> sets $o to the outcome for this view call
+  local n=0 f="${GH_LOG:-/tmp/gh-stub}.n" i=0 t
+  [ -f "$f" ] && n=$(cat "$f"); n=$((n+1)); echo $n > "$f"; o=o
+  for t in ${GH_PLAN:-o}; do i=$((i+1)); o=$t; [ $i -ge $n ] && break; done
+}
+comments='[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"question?"}]'
+case "$args" in
+  "api user"*) echo me;;
+  *graphql*) out '{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}';;
+  *issues/*/comments*) out "${GH_ISSUE_COMMENTS:-$comments}";;
+  *pulls/*/comments*|*pulls/*/reviews*) out '[]';;
+  "issue view"*)
+    plan; [ "$o" = f ] && { echo "stub gh: simulated failure" >&2; exit 1; }
+    st=OPEN; [ "$o" = c ] && st=CLOSED
+    out '{"state":"'$st'","title":"An issue","url":"https://x/issues/7","labels":'"${GH_LABELS:-[]}"',"assignees":'"${GH_ASSIGNEES:-[]}"'}';;
+  "pr view"*)
+    plan; [ "$o" = f ] && { echo "stub gh: simulated failure" >&2; exit 1; }
+    st=OPEN; [ "$o" = c ] && st=CLOSED; [ "$o" = m ] && st=MERGED
+    out '{"state":"'$st'","headRefOid":"abcdef1234567","mergeable":"MERGEABLE","reviewDecision":null,"statusCheckRollup":'"${GH_CHECKS:-[]}"',"url":"https://x/pull/1","mergeStateStatus":"CLEAN","title":"A PR","isDraft":true}';;
+  *) echo "stub gh: unhandled $args" >&2; exit 1;;
+esac
