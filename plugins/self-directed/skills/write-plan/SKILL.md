@@ -17,7 +17,7 @@ Use `plan-template.md` (in this directory) as the one source of the plan's field
 |---|---|
 | Spike | No plan. Do the work. |
 | Prototype | A short plan in the reply, not a file: the template's fields in a few lines, one or two packages. |
-| Solid | A full plan file from the template. Parallel packages with owned files. |
+| Solid | A full plan file from the template. Parallel packages with owned files. One independent design review before building (manual section 1a). |
 | Autonomous | A full plan file, interfaces first, reviewed by an independent agent before building (manual section 5). |
 
 If the owner has not stated a level and the ask is large, ask once (manual section 1a) before planning. Always name the level in the plan.
@@ -43,7 +43,7 @@ No placeholders. "TBD", "handle edge cases", "add validation", "write tests for 
 
 ## Self-review
 
-Run this yourself; it is not a subagent job.
+Run this yourself. At Solid and above it comes in addition to the independent review of the plan, not instead of it.
 1. **Coverage:** every requirement in the spec points to a package or criterion. List gaps.
 2. **Placeholders and transcripts:** no line that decides nothing; no body the signature and tests already determine.
 3. **Consistency:** names and types match across packages (a function called `clearLayers()` in one and `clearFullLayers()` in another is a bug).
@@ -55,4 +55,4 @@ Run this yourself; it is not a subagent job.
 
 Send the plan to the owner before launching (the `orchestrate` skill's "Plan" step). Record any defaults you chose in the decision log; ask only what manual section 1 allows.
 
-**Executing the plan.** At Spike and Prototype, one agent runs the plan itself, in order, writing each test first and quoting counts from the real run; keep the progress in `HANDOFF.md` if the work spans sessions. At Solid and above, hand the plan to `orchestrate`: the lead stays a manager and workers build the packages (manual section 9). Decide conflicts and gaps yourself and note the decision; stop only for what manual section 1 says to ask about.
+**Executing the plan.** At Prototype, hand the plan to one worker (manual section 1a: Prototype uses 1-2 workers); the lead stays a manager. At Solid and above, hand it to `orchestrate`: workers build the packages (manual section 9). The worker writes each test first and quotes counts from the real run, and keeps progress in `HANDOFF.md` if the work spans sessions. Decide conflicts and gaps yourself and note the decision; stop only for what manual section 1 says to ask about.
