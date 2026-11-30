@@ -31,7 +31,7 @@ The manual's evidence standard and verification ladder apply throughout. This sk
    - Find similar code that works and list every difference between it and the broken code.
    - Write one hypothesis: "I think X is the cause because Y". Test it with the smallest possible change, one variable at a time. If it is wrong, form a new hypothesis; do not stack fixes.
    - If you do not understand something, say so and research it. Do not pretend.
-3. **Fix, with a regression test that fails first.** Write the simplest test that reproduces the bug, and watch it fail through its assertion on the old code (the ladder's rule). Make one change at the root. No "while I'm here" cleanups. Then run the targeted tests, and the full suite once, as the ladder says. Report with evidence, as the manual's evidence standard requires. Where a test suite exists, `test-first` covers the test.
+3. **Fix, with a regression test that fails first.** Write the simplest test that reproduces the bug, and watch it fail through its assertion on the old code (the ladder's rule). Make one change at the root. No "while I'm here" cleanups. Then run the targeted tests, and the full suite once, as the ladder says. Report with evidence, as the manual's evidence standard requires. From Solid, invoke the `test-first` skill (Skill tool) for the regression test before the fix; below Solid, write the test per the manual's §4 ladder.
 
 After the fix, consider adding checks at every layer the bad value passed through: see `defense-in-depth.md`. For flaky tests that guess at timing, see `condition-based-waiting.md`.
 
