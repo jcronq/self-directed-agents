@@ -5,7 +5,7 @@ description: Run self-directed, multi-agent delivery of a goal to verified compl
 
 # Orchestrate: deliver a goal to verified completion
 
-Adapted from Superpowers v7.0.2 (commit 22f0b46), skill "subagent-driven-development, dispatching-parallel-agents, finishing-a-development-branch", by Jesse Vincent, MIT. See ../../THIRD_PARTY_NOTICES.md.
+Adapted from Superpowers v7.0.2 (commit 22f0b46), skills "brainstorming", "writing-plans", "finishing-a-development-branch", by Jesse Vincent, MIT. See ../../THIRD_PARTY_NOTICES.md.
 
 Follow the operating manual, `AGENTS.md` next to this file, throughout. Read it now if it is not already in your instructions. This skill is its procedure.
 The other files referenced below sit next to this SKILL.md too: `prompts/`, `schemas.md`, `workflows/`, `templates/`.
