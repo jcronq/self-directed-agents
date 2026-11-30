@@ -1,0 +1,25 @@
+#!/bin/bash
+# Stub gh for tests/pr-watch-compat.test.sh. Answers the old 9-call shape (separate mergeStateStatus call)
+# and the merged shape (mergeStateStatus inside the one pr view). Data comes from files in $GH_DIR:
+#   view.json (pr view, with mergeStateStatus), issues.N.json / pulls.N.json / reviews.N.json (REST pages),
+#   threads.N.json (graphql pages). GH_MODE=fail makes every call fail. Calls are appended to $GH_DIR/calls.
+[ "${GH_MODE:-ok}" = fail ] && { echo "stub gh: simulated failure" >&2; exit 1; }
+echo "$*" >> "$GH_DIR/calls"
+args="$*"; jqf=""; prev=""; json=""
+for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; [ "$prev" = --json ] && json=$a; prev=$a; done
+out() { if [ -n "$jqf" ]; then printf '%s' "$1" | jq -r "$jqf"; else printf '%s' "$1"; fi; }
+pages() { local i=1; while [ -f "$GH_DIR/$1.$i.json" ]; do out "$(cat "$GH_DIR/$1.$i.json")"; i=$((i+1)); done; }
+case "$args" in
+  *"api user"*) echo "stubme";;
+  *graphql*) case "$args" in *a=C1*) out "$(cat "$GH_DIR/threads.2.json")";; *) out "$(cat "$GH_DIR/threads.1.json")";; esac;;
+  *issues/*/comments*) pages issues;;
+  *pulls/*/comments*) pages pulls;;
+  *pulls/*/reviews*) pages reviews;;
+  *"pr view"*)
+    case "$json" in
+      mergeStateStatus) out "$(jq -c '{mergeStateStatus}' "$GH_DIR/view.json")";;
+      *mergeStateStatus*) out "$(cat "$GH_DIR/view.json")";;
+      *) out "$(jq -c 'del(.mergeStateStatus)' "$GH_DIR/view.json")";;
+    esac;;
+  *) echo "stub gh: unhandled $args" >&2; exit 1;;
+esac
