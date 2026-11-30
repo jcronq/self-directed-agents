@@ -511,3 +511,51 @@ thread T2 b.txt last by Rev: thread two
   pr-watch: set MAIL_BOX=<mailbox dir> (or MAIL_ROOT and MAIL_TO); wake mail goes to <box>/wake
 --- tmp entries: 0
 --- state
+=== 18 closed PR in loop mode (no ONCE): mails once, exits 0: exit 0
+--- stderr
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: comments with no reply from you at start"
+kind: pr-update
+---
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7: unresolved review threads at start"
+kind: pr-update
+---
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+--- mail (wake)
+---
+from: pr-watch
+subject: "PR 7 is MERGED"
+kind: pr-update
+---
+https://example.test/o/r/pull/7 is MERGED. The watcher stops.
+--- tmp entries: 0
+--- state
+[./state-o_r-7/checks]
+9999999 <eof>
+[./state-o_r-7/comments]
+issue 1 Rev 2026-01-01T10:00:00Z: old question
+issue 3 Rev 2026-01-03T10:00:00Z: question after my answer?
+issue 4 Other 2026-01-04T10:00:00Z: line one line two
+inline 10 Rev 2026-01-05T10:00:00Z a.txt:3: inline note
+review 20 Rev 2026-01-06T10:00:00Z COMMENTED: review text
+<eof>
+[./state-o_r-7/head]
+9999999<eof>
+[./state-o_r-7/merge]
+CLEAN<eof>
+[./state-o_r-7/review]
+none / MERGEABLE<eof>
+[./state-o_r-7/threads]
+thread T1 a.txt last by Rev: thread one
+thread T2 b.txt last by Rev: thread two
+<eof>

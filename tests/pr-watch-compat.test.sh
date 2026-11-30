@@ -36,7 +36,7 @@ SEEN=$T/seen; : > "$SEEN"
 # step <label> [VAR=val ...]: one ONCE pass in $T/box with state in $T/state; append rc, new mails and state files to the transcript
 step() {
   local label=$1; shift
-  env PR=7 REPO=o/r ONCE=1 ME=stubme MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err"; local rc=$?
+  env PR=7 REPO=o/r ONCE=1 ME=stubme MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" ${TMO:-} bash "$S" 2>"$T/err"; local rc=$?
   { echo "=== $label: exit $rc"
     echo "--- stderr"; sed 's/^/  /' "$T/err"
     local d f
@@ -75,6 +75,8 @@ fresh; BOXD="$T/root/agent" step "14 MAIL_ROOT plus MAIL_TO, MAIL_ABOUT" MAIL_BO
 fresh; step "15 GHE style REPO, fractional INTERVAL" REPO=ghe.example.com/o/r INTERVAL=0.5
 fresh; step "16 ME from gh api user" ME=
 fresh; step "17 no mailbox: exit 2" MAIL_BOX=
+view MERGED 9999999aaaaaa MERGEABLE null "[]" CLEAN
+TMO="perl -e alarm(20);exec(@ARGV)" step "18 closed PR in loop mode (no ONCE): mails once, exits 0" ONCE= INTERVAL=1
 
 if [ -n "${RECORD:-}" ]; then cp "$OUT" "$GOLDEN"; echo "recorded $GOLDEN ($(wc -l < "$GOLDEN" | tr -d ' ') lines)"; exit 0; fi
 if cmp -s "$OUT" "$GOLDEN"; then echo "PASS pr-watch PR-mode golden ($(grep -c '^=== ' "$OUT") steps, $(grep -c '^--- mail' "$OUT") mails)"; exit 0; fi
