@@ -1,0 +1,6 @@
+## rename-out-to-output
+93fc38f Rename --out flag to --output
+ README.md         | 2 +-
+ notes_cli/cli.py  | 6 +++---
+ tests/test_cli.py | 6 ++++++
+ 3 files changed, 10 insertions(+), 4 deletions(-)

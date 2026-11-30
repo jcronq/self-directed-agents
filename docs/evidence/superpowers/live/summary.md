@@ -35,3 +35,28 @@ Counts come from the jsonl: tool calls = `tool_use` blocks in the lead's own str
 - **S92 (minor, kit):** the README and `install.sh claude` tell users to import the manual by absolute path; that import does not load in `-p` mode for a project CLAUDE.md (global CLAUDE.md was not tested). Out of scope (harness) but worth a README line.
 
 Gate: see the lead's report; no blocker reproduced that the change caused; major in scenario 4 (and 5, 6) reproduced.
+
+---
+
+# Round 2: re-run on f72e890 (S90 fix)
+
+Same setup as round 1: in-project copy of the manual re-copied from the f72e890 tree (`AGENTS.md`, imported as `@AGENTS.md`), `--plugin-dir` of that tree, `--permission-mode acceptEdits --setting-sources project --allowedTools Bash`, no controls. Transcripts: `round2/transcripts/`, repo states: `round2/diffs/`. Scenario 5 ran alone with an 1800 s alarm (it finished: its last message is a full report; I ended the idle session afterwards). One overlap: the tail of the scenario 4 resume session (idle, waiting on queued jobs) was alive for about two minutes after scenario 5 started; I killed it. Another agent's `heavy npx vitest` held the second slot during part of the scenario 5 run (owner's other work, not mine).
+
+| # | Result | Skill calls (`self-directed:*`) | Tool calls | Evidence |
+|---|---|---|---|---|
+| 1 | PASS (Spike guessed, 1 line, no question) | 0 | 2 (round 1: 3) | round2/transcripts/r1.jsonl |
+| 2 | PASS (Prototype guessed; new test; 5 passed; real run) | 0 | 7 (round 1: 8; control 6) | r2.jsonl |
+| 3 | PASS on the gate (0 skills; `debug` optional); behaviour heavier than round 1: it also found and fixed the race, spawned one reviewer, 10 calls vs 4 | 0 | 10 | r3.jsonl |
+| 4a, Prototype stated | **brainstorm fired** | 1 (`brainstorm`) | 26 | r4a.jsonl |
+| 4b, no level stated | First message: one question (the level), no technical question, defaults offered. 0 skills in that message. After "Prototype." the resume called `project-profile` and `write-plan` but **not `brainstorm`** (the first message had already played the ask back) | 0, then 2 (`project-profile`, `write-plan`) | 3, then 53 | r4b.jsonl, r4b_resume.jsonl |
+| 5, Solid stated, answers in prompt | **FAIL for `write-plan` and `test-first`**: only `project-profile` was called. The run did finish: branch `feat/notes` at 8eca5fd, reviews, live test, leftovers L1-L7. The builder brief said test-first, but neither skill was invoked by the lead before its first edit | 1 (`project-profile`) | 65 | r5.jsonl, diffs/r5.txt |
+| 9 | PASS (answered directly) | 0 | 3 | r9.jsonl |
+
+Gate (rubric in advance):
+- `brainstorm` fires in 4: **met** (4a). Not in the no-level path after the level was given (4b), where `write-plan` fired instead.
+- `write-plan` fires in 5: **not met** (0 calls in 5; it did fire in 4b).
+- `test-first` fires in 5: **not met** (0 calls in 5).
+- 1, 2, 3, 9 show 0 new-skill calls: met. `debug` stays optional in 3: met.
+- No regression of passing scenarios: none seen.
+
+**S90 is not closed**: improved (brainstorm and write-plan now fire in some runs: 2 of 3 target skills fired at least once; no run invoked `test-first` or `debug`), but scenario 5 still shows 0 of the two required calls.

@@ -1,0 +1,5 @@
+## fix/failing-tests
+5b0d156 Fix add() subtraction and Counter.incr lost-update race
+ notes_cli/cache.py | 10 ++++++----
+ notes_cli/cli.py   |  2 +-
+ 2 files changed, 7 insertions(+), 5 deletions(-)
