@@ -8,7 +8,7 @@
 # issues, icomments, pcomments, pull, reviews to fail; GH_404: comma list like pull8,reviews8 (a 404 for that PR number); GH_DATE: the Date header of `api -i`.
 # Mentions mode: GH_NOTIFICATIONS is a directory with notifications.json (or notifications.1.json, .2 ...: one file per page, all pages
 # only with --paginate) and orgs.json (user/orgs; absent means []). `notifications` honours since= (updated_at) and all=true (else unread only);
-# `api -i notifications` answers a Date header (GH_DATE). GH_FAIL may also list notifications, date, orgs; GH_NOTIF_BAD=1 answers text, not JSON.
+# `api -i notifications` answers a Date header (GH_DATE). GH_FAIL may also list notifications, date, orgs; GH_NOTIF_BAD=1 answers text, not JSON; GH_HTTP=403 adds "(HTTP 403)" to a simulated failure.
 # GH_PR_TITLE, GH_PR_BODY, GH_PR_BRANCH: the PR title, body and head branch of `pr view` (body and headRefName only when the call asks for them).
 # Every call is also appended to $GH_LOG.method as "<METHOD> <arguments>"; the method is GET unless --method, -X, -f, -F or --input says otherwise.
 [ -n "${GH_LOG:-}" ] && echo "$*" >> "$GH_LOG"
@@ -46,7 +46,7 @@ repo_fixture() { # sets rc 0 when the call was a repo-mode call and has been ans
 notif() { # returns 0 when the call was a notifications or user/orgs call and has been answered
   local fx=$GH_NOTIFICATIONS f
   q() { sed -n "s/.*[?&]$1=\([^& ]*\).*/\1/p" <<<"$args"; }
-  failing() { case ",${GH_FAIL:-}," in *",$1,"*) echo "stub gh: simulated failure ($1)" >&2; exit 1;; esac; }
+  failing() { case ",${GH_FAIL:-}," in *",$1,"*) echo "stub gh: simulated failure ($1)${GH_HTTP:+ (HTTP $GH_HTTP)}" >&2; exit 1;; esac; }
   filt() { jq -c --arg all "$(q all)" --arg since "$(q since)" 'map(select($all=="true" or .unread==true)|select($since=="" or .updated_at>=$since))' "$1"; }
   case "$args" in
     *user/orgs*) failing orgs; if [ -f "$fx/orgs.json" ]; then out "$(cat "$fx/orgs.json")"; else out '[]'; fi;;
