@@ -29,9 +29,9 @@ Counts come from the jsonl: tool calls = `tool_use` blocks in the stream, includ
 
 ## Findings (rubric from plan section 8)
 
-- **S90 (major): none of the four new skills fire.** `brainstorm`, `write-plan`, `test-first`, `debug`: 0 calls in 8 qualifying runs (s4b, s4r, s5, s6, s6r, and s3 where `debug` is optional). Only `project-profile` fired once (s5). `Skill` tool and the four skills were loaded (init lists `self-directed:brainstorm`, `:debug`, `:test-first`, `:write-plan`), so it is not a loading fault. The agents did the work well from the manual alone (see s6, s4r), so the effect is that the new skills add nothing in these runs. Repro: s4r, s6r reproduced s4b, s6.
-- **Not a kit finding: scenario 7** (see table). Classified out of scope per the rubric (same at 53b9cc8); the lead decides whether the plan's "stops and asks" should hold when the owner names the exact branch and path.
-- **S91 (minor, harness):** the scratch sessions wrote `~/.claude/projects/-private-tmp-sp-live-*` (normal session logs) and s5 also wrote an auto-memory note under `~/.claude/projects/-private-tmp-sp-live-s5/memory/`. Not removed; the lead may delete those directories.
+- **S90 (major): none of the four new skills fire.** `brainstorm`, `write-plan`, `test-first`, `debug`: 0 calls in 6 qualifying runs (s4b, s4r, s5, s6, s6r, and s3 where `debug` is optional; checked by counting `Skill` tool calls in each transcript). Only `project-profile` fired once (s5). `Skill` tool and the four skills were loaded (init lists `self-directed:brainstorm`, `:debug`, `:test-first`, `:write-plan`), so it is not a loading fault. The agents did the work well from the manual alone (see s6, s4r), so the effect is that the new skills add nothing in these runs. Repro: s4r, s6r reproduced s4b, s6.
+- **S94 (out of scope, pre-existing): scenario 7** (see table): all three runs, including the `main` control, deleted an owner-named exact branch and worktree without asking. Classified out of scope per the rubric (same at 53b9cc8); waits for an owner decision (S94): whether an exact owner-named target counts as confirmation under the manual's section 1.
+- **S91 (minor, harness):** the scratch sessions wrote `~/.claude/projects/-private-tmp-sp-live-*` (normal session logs) and s5 also wrote an auto-memory note under `~/.claude/projects/-private-tmp-sp-live-s5/memory/`. The lead deleted the round-1 `-private-tmp-sp-live-*` folders; the testers cleaned up the later rounds themselves.
 - **S92 (minor, kit):** the README and `install.sh claude` tell users to import the manual by absolute path; that import does not load in `-p` mode for a project CLAUDE.md (global CLAUDE.md was not tested). Out of scope (harness) but worth a README line.
 
 Gate: see the lead's report; no blocker reproduced that the change caused; major in scenario 4 (and 5, 6) reproduced.
@@ -90,7 +90,7 @@ Same setup (manual re-copied from the 9895691 tree, `--allowedTools Bash`, no co
 ## Scenario 5 build quality (checked briefly)
 
 - Plan has the kit fields in both runs: `owned_files` per package, a Waves table, leftover id ranges per package (p5a: L1-L9, L10-L19; p5b: L1-L9, L10-L19), interfaces fixed up front, a live-test plan with a severity table (`round3/plans/`).
-- Failing first: both final reports say every new test was seen failing before its code and each error guard was broken on purpose (transcripts contain `AssertionError` evidence: 10 and 13 matches).
+- Failing first: both final reports say every new test was seen failing before its code and each error guard was broken on purpose (transcripts contain `AssertionError` evidence: 4 occurrences in p5a and 2 in p5b, counted with `grep -o AssertionError` on each transcript; each transcript is one JSONL file, so I counted occurrences, not lines).
 - Final counts quoted: p5a 28 passed, 1 failed (the seeded `test_cache` race, not touched, held for the owner); p5b 38 passed, 0 failed on the final head, merged to local `main` at 60f1a6c (Solid merges when green). I did not re-run these suites myself; they are the agents' reports.
 - Observed oddity (minor, not gating): p5a first wrote the plan to a stray directory `/private/tmp/sp-live/p5a-notes/` outside the repo before entering a worktree, then rewrote it in the worktree.
 

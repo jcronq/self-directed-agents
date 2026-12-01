@@ -21,7 +21,7 @@ It came down to five habits:
 
 Credits: several skills and rules are adapted from [Superpowers](https://github.com/obra/superpowers) by Jesse Vincent (MIT). See `THIRD_PARTY_NOTICES.md`.
 
-Do not install this kit's plugin next to Superpowers: the two rule sets disagree on small asks. Do not load the installed plugin together with a `--plugin-dir` copy of it either; the same skills would load twice.
+Do not install this kit's plugin next to Superpowers: the two rule sets disagree on small asks. Do not load the installed plugin together with a `--plugin-dir` copy of it either: it could load the same skills twice (not tested).
 
 Work is organized the way a team would: a lead plans, an architect fixes interfaces, one worker builds each
 package in parallel, reviewers gate each package as it finishes, and an integrator merges them (manual §9).

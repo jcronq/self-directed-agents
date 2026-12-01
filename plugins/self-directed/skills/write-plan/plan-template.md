@@ -58,4 +58,4 @@ The inputs or failure modes the spec implies but no acceptance criterion exercis
 
 One line each: the default, and why.
 
-Adapted from Superpowers v7.0.2 (commit 22f0b46), skill "writing-plans", by Jesse Vincent, MIT. See ../../THIRD_PARTY_NOTICES.md.
+Adapted from Superpowers v7.0.2 (commit 22f0b46), skill "writing-plans", by Jesse Vincent, MIT; see THIRD_PARTY_NOTICES.md in the self-directed-agents kit.

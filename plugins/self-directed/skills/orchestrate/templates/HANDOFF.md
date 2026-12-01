@@ -34,4 +34,4 @@ One line per default you chose, so the owner can reverse it cheaply:
 ## Needs the owner
 - <decision, login or approval, and the default you'll use if they don't answer>
 
-Adapted in part from Superpowers v7.0.2 (commit 22f0b46), skill "subagent-driven-development", by Jesse Vincent, MIT. See ../../../THIRD_PARTY_NOTICES.md.
+Adapted in part from Superpowers v7.0.2 (commit 22f0b46), skill "subagent-driven-development", by Jesse Vincent, MIT; see THIRD_PARTY_NOTICES.md in the self-directed-agents kit.
