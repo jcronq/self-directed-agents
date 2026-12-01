@@ -1,0 +1,9 @@
+ M notes_cli/cache.py
+ M notes_cli/cli.py
+ notes_cli/cache.py | 10 ++++++----
+ notes_cli/cli.py   |  2 +-
+ 2 files changed, 7 insertions(+), 5 deletions(-)
+## fix/failing-tests
+162b9a1 setup
+10ce9e4 tune seeded bug
+4a8005e seed bug

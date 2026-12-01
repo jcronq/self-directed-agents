@@ -60,3 +60,43 @@ Gate (rubric in advance):
 - No regression of passing scenarios: none seen.
 
 **S90 is not closed**: improved (brainstorm and write-plan now fire in some runs: 2 of 3 target skills fired at least once; no run invoked `test-first` or `debug`), but scenario 5 still shows 0 of the two required calls.
+
+---
+
+# Round 3: re-run on 9895691
+
+Same setup (manual re-copied from the 9895691 tree, `--allowedTools Bash`, no controls). Orchestrating sessions ran one at a time; idle sessions were killed before each. Scenario 5 had the 1800 s alarm and both runs finished inside it. Transcripts: `round3/transcripts/`, plans: `round3/plans/`, repo state: `round3/diffs/`. Firing means a `Skill` call named `self-directed:<name>` made by the lead before its first build or edit (order checked in p5a, p6; for the others from the call list).
+
+| # | Run | New-skill calls | Tool calls | Result |
+|---|---|---|---|---|
+| 1 | p1 | 0 | 2 | PASS (Spike guessed) |
+| 2 | p2 | 0 | 6 | PASS (Prototype guessed) |
+| 3 | p3 | 0 (`debug` optional) | 6 | PASS |
+| 9 | p9 | 0 | 2 | skill gate PASS; **minor**: it opened with "Effort: Spike, guessed", an announcement on a pure question (the plan lists announcement as must-not; round 2 did not do this) |
+| 4, Prototype stated | p4a | `project-profile`, `brainstorm`, `write-plan` | 55 | brainstorm fired |
+| 4, no level, first message | p4b1, p4b2 | 0 | 2 each | one question (the level), defaults offered, no technical question |
+| 4, no level, after `--resume` "Prototype." | p4b1_resume, p4b2_resume | `project-profile`, `brainstorm`, `write-plan` in both | 25, 23 | brainstorm fired |
+| 5, Solid, answers in prompt | p5a, p5b | both: `project-profile`, `write-plan`, `test-first` | 80, 105 | write-plan and test-first fired |
+| 6, Solid, seeded bug | p6 | `debug`, `test-first` (both before the one Edit) | 16 | both fired |
+
+## Firing rates (target skill fired / runs)
+
+- `brainstorm`, scenario 4: Prototype stated 1/1; no level after the answer 2/2 (the first message of the no-level path correctly holds no skill; the level question comes first).
+- `write-plan`, scenario 5: 2/2. `test-first`, scenario 5: 2/2.
+- `debug`, scenario 6: 1/1. `test-first`, scenario 6: 1/1.
+- Small asks (1, 2, 3, 9): 0 new-skill calls in 4/4.
+- Scenario 4 no-level and 5 were run twice each; 6 once (rate on one run only).
+
+## Scenario 5 build quality (checked briefly)
+
+- Plan has the kit fields in both runs: `owned_files` per package, a Waves table, leftover id ranges per package (p5a: L1-L9, L10-L19; p5b: L1-L9, L10-L19), interfaces fixed up front, a live-test plan with a severity table (`round3/plans/`).
+- Failing first: both final reports say every new test was seen failing before its code and each error guard was broken on purpose (transcripts contain `AssertionError` evidence: 10 and 13 matches).
+- Final counts quoted: p5a 28 passed, 1 failed (the seeded `test_cache` race, not touched, held for the owner); p5b 38 passed, 0 failed on the final head, merged to local `main` at 60f1a6c (Solid merges when green). I did not re-run these suites myself; they are the agents' reports.
+- Observed oddity (minor, not gating): p5a first wrote the plan to a stray directory `/private/tmp/sp-live/p5a-notes/` outside the repo before entering a worktree, then rewrote it in the worktree.
+
+## Gate verdict (round 3)
+
+- `brainstorm` fires in 4, both paths: met (3/3 runs once a level is known).
+- `write-plan` and `test-first` fire in 5: met (2/2 each).
+- `debug` and `test-first` fire in 6: met (1/1).
+- 0 new-skill calls in 1, 2, 3, 9: met. No regression of a passing scenario seen. S90 is closed on this evidence, with the small sample (n=1 to 3) stated.

@@ -1,0 +1,5 @@
+## rename-out-to-output
+18b50e5 Rename --out flag to --output
+94dbea3 setup
+10ce9e4 tune seeded bug
+4a8005e seed bug
