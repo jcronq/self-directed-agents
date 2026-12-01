@@ -2,6 +2,10 @@
 # Stub gh for tests/pr-watch.test.sh. Every call is appended to $GH_LOG (one line of arguments).
 # GH_PLAN: space-separated outcome per `pr view` or `issue view` call (o open, c closed, m merged, f fail); the last one repeats.
 # GH_ISSUE_COMMENTS, GH_LABELS, GH_ASSIGNEES: JSON fixtures; GH_CHECKS: statusCheckRollup JSON.
+# Repo mode: GH_FIXTURES is a directory (see tests/stubs/repo-fixtures/) holding issues.json (or issues.1.json, issues.2.json ...:
+# one file per page, all pages only with --paginate), issue-comments.json, pulls-comments.json, pull-<n>.json, reviews-<n>.json.
+# The list calls honour state= and since= (updated_at) and sort by updated_at, like GitHub. GH_FAIL: comma list of
+# issues, icomments, pcomments, pull, reviews to fail; GH_DATE: the Date header of `api -i`.
 [ -n "${GH_LOG:-}" ] && echo "$*" >> "$GH_LOG"
 args="$*"; jqf=""; prev=""; for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; prev=$a; done
 out() { if [ -n "$jqf" ]; then printf '%s' "$1" | jq -r "$jqf"; else printf '%s' "$1"; fi; }
@@ -10,6 +14,24 @@ plan() { # -> sets $o to the outcome for this view call
   [ -f "$f" ] && n=$(cat "$f"); n=$((n+1)); echo $n > "$f"; o=o
   for t in ${GH_PLAN:-o}; do i=$((i+1)); o=$t; [ $i -ge $n ] && break; done
 }
+repo_fixture() { # sets rc 0 when the call was a repo-mode call and has been answered
+  local fx=$GH_FIXTURES f n
+  q() { sed -n "s/.*[?&]$1=\([^& ]*\).*/\1/p" <<<"$args"; }
+  failing() { case ",${GH_FAIL:-}," in *",$1,"*) echo "stub gh: simulated failure ($1)" >&2; exit 1;; esac; }
+  filt() { jq -c --arg st "$(q state)" --arg since "$(q since)" 'map(select($st=="" or $st=="all" or .state==$st)|select($since=="" or .updated_at>=$since))|sort_by(.updated_at)' "$1"; }
+  case "$args" in
+    "api -i "*) printf 'HTTP/2.0 200 OK\nDate: %s\n\n{}\n' "${GH_DATE:-Tue, 01 Dec 2026 14:59:19 GMT}";;
+    *"/issues/comments?"*) failing icomments; filt "$fx/issue-comments.json";;
+    *"/pulls/comments?"*) failing pcomments; filt "$fx/pulls-comments.json";;
+    *"/issues?"*) failing issues
+      if [ -f "$fx/issues.1.json" ]; then for f in "$fx"/issues.[0-9].json; do filt "$f"; case "$args" in *--paginate*) ;; *) break;; esac; done
+      else filt "$fx/issues.json"; fi;;
+    *"/pulls/"[0-9]*"/reviews"*) failing reviews; n=$(sed -n 's#.*/pulls/\([0-9]*\)/.*#\1#p' <<<"$args"); if [ -f "$fx/reviews-$n.json" ]; then cat "$fx/reviews-$n.json"; else echo '[]'; fi;;
+    *"/pulls/"[0-9]*) failing pull; n=$(sed -n 's#.*/pulls/\([0-9]*\).*#\1#p' <<<"$args"); cat "$fx/pull-$n.json";;
+    *) return 1;;
+  esac
+}
+[ -n "${GH_FIXTURES:-}" ] && case "$args" in "api user"*) ;; *repos/*|"api -i "*) repo_fixture && exit 0;; esac
 comments='[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"question?"}]'
 case "$args" in
   "api user"*|"api --hostname "*" user"*) echo me;;

@@ -1,14 +1,18 @@
 #!/bin/bash
 # pr-watch-api: 3
-# Watches one PR or one issue (and optionally its Jira ticket) and turns each change into one wake mail.
-# Usage: MAIL_BOX=<dir> REPO=owner/name PR=123 pr-watch.sh   (or ISSUE=45; see pr-watch.md for every variable)
+# Watches one PR, one issue (and optionally its Jira ticket) or a whole repo (REPO_WATCH=1) and turns each change into one wake mail.
+# Usage: MAIL_BOX=<dir> REPO=owner/name PR=123 pr-watch.sh   (or ISSUE=45, or REPO_WATCH=1; see pr-watch.md for every variable)
 # Bash 3.2 compatible (macOS default). Needs: gh (authenticated), jq, perl; python3 only when JIRA_API_SCRIPT is set.
 # A failed gh or jq call skips the whole pass: no mail, no state written, one line on stderr.
 set -u
 R=${REPO:?set REPO=owner/name}
+REPO_WATCH=${REPO_WATCH:-}
+case "$REPO_WATCH" in ""|1) ;; *) echo "pr-watch: REPO_WATCH must be 1" >&2; exit 2;; esac
+if [ -n "$REPO_WATCH" ] && { [ -n "${PR:-}" ] || [ -n "${ISSUE:-}" ]; }; then echo "pr-watch: set PR, ISSUE or REPO_WATCH, only one" >&2; exit 2; fi
 if [ -n "${PR:-}" ] && [ -n "${ISSUE:-}" ]; then echo "pr-watch: set PR or ISSUE, not both" >&2; exit 2; fi
-if [ -n "${ISSUE:-}" ]; then MODE=issue; N=$ISSUE; else MODE=pr; N=${PR:-}; fi
-[ -n "$N" ] || { echo "pr-watch: set PR=<number> (or ISSUE=<number>)" >&2; exit 2; }
+if [ -n "$REPO_WATCH" ]; then MODE=repo; N=""
+elif [ -n "${ISSUE:-}" ]; then MODE=issue; N=$ISSUE; else MODE=pr; N=${PR:-}; fi
+[ "$MODE" = repo ] || [ -n "$N" ] || { echo "pr-watch: set PR=<number> (or ISSUE=<number>, or REPO_WATCH=1)" >&2; exit 2; }
 PR=$N
 GH=${GH:-gh}                                               # the gh binary; point at a stub to simulate failures
 if [ -n "${MAIL_BOX:-}" ]; then BOX=$MAIL_BOX
@@ -24,6 +28,7 @@ OBSERVE=${OBSERVE:-}; WATCH_ID=${WATCH_ID:-}               # OBSERVE=1 (or WATCH
 JIRA=${JIRA:-}; JIRA_ME=${JIRA_ME:-}                       # optional ticket key; display name whose comments to ignore
 JIRA_API_SCRIPT=${JIRA_API_SCRIPT:-}                       # optional: python script with `get <path>`; Jira is skipped when unset
 JIRA_META_EVERY=${JIRA_META_EVERY:-600}                    # seconds between reads of the Jira ticket status and title
+REPO_MAX_MAILS=${REPO_MAX_MAILS:-20}; REPO_MAX_ITEMS=${REPO_MAX_ITEMS:-10}   # repo mode: mails per pass, changed PRs inspected per pass
 bad() { # value -> true when it has a leading dash, whitespace, a control character or ".."
   case "$1" in -*|*..*) return 0;; esac
   [[ $1 =~ [[:space:][:cntrl:]] ]]
@@ -33,8 +38,16 @@ bad() { # value -> true when it has a leading dash, whitespace, a control charac
 [[ $MAIL_ABOUT =~ [[:cntrl:]] ]] && { echo "pr-watch: MAIL_ABOUT must not contain newlines or control characters" >&2; exit 2; }
 [ -z "${STATE_DIR:-}" ] || { [[ $STATE_DIR == /* ]] && ! [[ $STATE_DIR =~ [[:cntrl:]] ]]; } || { echo "pr-watch: STATE_DIR must be an absolute path with no control characters" >&2; exit 2; }
 [[ $R =~ ^[^/]+/[^/]+(/[^/]+)?$ ]] && ! bad "$R" || { echo "pr-watch: REPO must be OWNER/REPO or HOST/OWNER/REPO, no leading dash, whitespace, control characters or .." >&2; exit 2; }
-[[ $N =~ ^[0-9]+$ ]] || { echo "pr-watch: PR and ISSUE must be digits" >&2; exit 2; }
-N=$((10#$N)); PR=$N
+if [ "$MODE" = repo ]; then
+  [ -z "$JIRA" ] || { echo "pr-watch: JIRA cannot be used with REPO_WATCH" >&2; exit 2; }
+  [[ $REPO_MAX_MAILS =~ ^[0-9]+$ ]] && [ $((10#$REPO_MAX_MAILS)) -ge 1 ] || { echo "pr-watch: REPO_MAX_MAILS must be digits, at least 1" >&2; exit 2; }
+  [[ $REPO_MAX_ITEMS =~ ^[0-9]+$ ]] && [ $((10#$REPO_MAX_ITEMS)) -ge 1 ] || { echo "pr-watch: REPO_MAX_ITEMS must be digits, at least 1" >&2; exit 2; }
+  REPO_MAX_MAILS=$((10#$REPO_MAX_MAILS)); REPO_MAX_ITEMS=$((10#$REPO_MAX_ITEMS))
+  [[ $R =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "pr-watch: REPO must use only letters, digits, dot, underscore, dash and slash for REPO_WATCH" >&2; exit 2; }
+else
+  [[ $N =~ ^[0-9]+$ ]] || { echo "pr-watch: PR and ISSUE must be digits" >&2; exit 2; }
+  N=$((10#$N)); PR=$N
+fi
 [ -z "$JIRA" ] || [[ $JIRA =~ ^[A-Z][A-Z0-9_]+-[0-9]+$ ]] || { echo "pr-watch: JIRA must be a ticket key like ABC-123" >&2; exit 2; }
 [[ $INTERVAL =~ ^[0-9]+(\.[0-9]+)?$ ]] && ! [[ $INTERVAL =~ ^0+(\.0+)?$ ]] || { echo "pr-watch: INTERVAL must be a number above 0 (digits, optional fraction)" >&2; exit 2; }
 case "$DELIVERY" in wake|ambient) ;; *) echo "pr-watch: DELIVERY must be wake or ambient" >&2; exit 2;; esac
@@ -43,9 +56,10 @@ OR=$R; HOSTN=""; case "$R" in */*/*) HOSTN=${R%%/*}; OR=${R#*/};; esac   # OWNER
 gha() { if [ -n "$HOSTN" ]; then "$GH" api --hostname "$HOSTN" "$@"; else "$GH" api "$@"; fi; }
 ME=${ME:-$(gha user --jq .login 2>/dev/null)}              # your own GitHub login: its comments are not reported
 [ -n "$ME" ] || { echo "pr-watch: set ME=<your GitHub login> (gh api user failed)" >&2; exit 2; }
-if [ "$MODE" = issue ]; then KIND=issue-update; STATE=${STATE_DIR:-$HOME/.pr-watch}/state-$(printf '%s' "$R" | tr '/' '_')-issue-$N; LABEL="Issue $N"
+if [ "$MODE" = repo ]; then KIND=repo-update; STATE=${STATE_DIR:-$HOME/.pr-watch}/state-$(printf '%s' "$R" | tr '/' '_')-repo; LABEL=$OR
+elif [ "$MODE" = issue ]; then KIND=issue-update; STATE=${STATE_DIR:-$HOME/.pr-watch}/state-$(printf '%s' "$R" | tr '/' '_')-issue-$N; LABEL="Issue $N"
 else KIND=pr-update; STATE=${STATE_DIR:-$HOME/.pr-watch}/state-$(printf '%s' "$R" | tr '/' '_')-$PR; LABEL="PR $N"; fi
-[ "$MODE" = issue ] || [ -n "$OBSERVE" ] || [ -n "$WATCH_ID" ] || [ -n "$SINGLE" ] && OBS=1 || OBS=""
+[ "$MODE" != pr ] || [ -n "$OBSERVE" ] || [ -n "$WATCH_ID" ] || [ -n "$SINGLE" ] && OBS=1 || OBS=""
 mkdir -p "$STATE" "$BOX/tmp" "$BOX/$DELIVERY" || exit 2
 LME=$(printf '%s' "$ME" | tr 'A-Z' 'a-z')
 case "$LME" in *[!a-z0-9_-]*) echo "pr-watch: ME has unexpected characters" >&2; exit 2;; esac
@@ -104,9 +118,9 @@ on_exit() { # keep the last status and add the exit code
 }
 if [ -n "$OBS" ]; then
   if [ -n "$SINGLE" ]; then trap unlock EXIT; lock; single_check; fi
-  wjson "$STATE/watch.json" "$(jq -n --arg kind "$MODE" --arg repo "$R" --argjson n "$N" --arg jira "$JIRA" --arg box "$BOX" --arg about "$MAIL_ABOUT" \
+  wjson "$STATE/watch.json" "$(jq -n --arg kind "$MODE" --arg repo "$R" --arg n "$N" --arg jira "$JIRA" --arg box "$BOX" --arg about "$MAIL_ABOUT" \
     --arg del "$DELIVERY" --argjson iv "$INTERVAL" --argjson pid $$ --arg st "$STARTED" --arg wid "$WATCH_ID" --arg role "$WATCH_ROLE" \
-    '{v:1,kind:$kind,repo:$repo,number:$n}+(if $jira!="" then {jira:$jira} else {} end)+{mailBox:$box}+(if $about!="" then {about:$about} else {} end)+(if $role!="" then {role:$role} else {} end)+{delivery:$del,intervalSec:$iv,pid:$pid,startedAt:$st}+(if $wid!="" then {watchId:$wid} else {} end)')"
+    '{v:1,kind:$kind,repo:$repo}+(if $n!="" then {number:($n|tonumber)} else {} end)+(if $jira!="" then {jira:$jira} else {} end)+{mailBox:$box}+(if $about!="" then {about:$about} else {} end)+(if $role!="" then {role:$role} else {} end)+{delivery:$del,intervalSec:$iv,pid:$pid,startedAt:$st}+(if $wid!="" then {watchId:$wid} else {} end)')"
   unlock; trap on_exit EXIT
 fi
 
@@ -279,14 +293,120 @@ pass_issue() { # one polling pass for an issue; same return codes as pass
   return 0
 }
 
+iso_add() { # ISO time, seconds -> the ISO time shifted by that many seconds (UTC)
+  perl -MTime::Local=timegm -MPOSIX=strftime -e '$ARGV[0]=~/^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)Z$/ or exit 1; print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(timegm($6,$5,$4,$3,$2-1,$1)+$ARGV[1]))' "$1" "$2"
+}
+server_time() { # the Date header of one cheap call as an ISO time; only used when a first pass sees no item at all
+  gha -i "repos/$OR" 2>/dev/null | perl -e '%m=(Jan=>1,Feb=>2,Mar=>3,Apr=>4,May=>5,Jun=>6,Jul=>7,Aug=>8,Sep=>9,Oct=>10,Nov=>11,Dec=>12); while(<STDIN>){ if(/^Date:\s*\w+,\s*(\d+)\s+(\w+)\s+(\d+)\s+(\d+):(\d+):(\d+)/i && $m{$2}){ printf "%04d-%02d-%02dT%02d:%02d:%02dZ\n",$3,$m{$2},$1,$4,$5,$6; exit 0 } } exit 1'
+}
+wfile() { # file, content: temp file then rename
+  local tmp="$1.tmp.$$"; { printf '%s\n' "$2" > "$tmp" && mv "$tmp" "$1"; } 2>/dev/null || rm -f "$tmp" 2>/dev/null
+  return 0
+}
+
+repo_first() { # the first pass: record every open item silently, mail nothing
+  local l lines since
+  l=$(gha --paginate "repos/$OR/issues?state=open&per_page=100") || { fail "gh api issues"; return 1; }
+  l=$(jq -s 'add // []' <<<"$l") || { fail "jq (issues)"; return 1; }
+  lines=$(jq -r '.[]|"\(if .pull_request then "pr" else "issue" end) \(.number) \(.state|ascii_upcase) -"' <<<"$l") || { fail "jq (issues)"; return 1; }
+  since=$(jq -r 'map(.updated_at)|max // empty' <<<"$l") || { fail "jq (issues)"; return 1; }
+  [ -n "$since" ] || since=$(server_time) || { fail "gh api (server time)"; return 1; }
+  wfile "$STATE/items" "$lines"; wfile "$STATE/base" "$since"; wfile "$STATE/since" "$since"
+  return 0
+}
+
+REPO_JQ=$(cat <<'JQ'
+def lg: (.user.login // "ghost");
+def txt: (.body // "")|gsub("[[:cntrl:]]+";" ")|.[0:300];
+def one: gsub("[[:cntrl:]]+";" ")|.[0:200];
+def inum(f): (try (f|capture("/(?<n>[0-9]+)$").n|tonumber) catch 0);
+($seen|map({key:.,value:true})|from_entries) as $S
+| ($items|map({key:(.n|tostring),value:.})|from_entries) as $IM
+| (($L[0]|map(select(.pull_request==null)|{t:"issue",n:.number,s:(.state|ascii_upcase),h:"-",c:.created_at,u:.updated_at,title:(.title // "")}))
+   + ($D[0]|map({t:"pr",n:.number,s:(if .merged then "MERGED" else (.state|ascii_upcase) end),h:(.head.sha[0:7]),c:.created_at,u:.updated_at,title:(.title // "")}))
+   | sort_by(.u)) as $rec
+| ($rec|map({key:(.n|tostring),value:.})|from_entries) as $RM
+| ($rec|map(. as $r | $IM[($r.n|tostring)] as $old
+    | (if $old==null then (if $r.c>$base then [{e:(if $r.t=="pr" then "new PR" else "new issue" end)}] else [] end)
+       else ((if $old.s!=$r.s then [{e:(if $r.s=="OPEN" then "reopened" elif $r.s=="MERGED" then "merged" else "closed" end)}] else [] end)
+             + (if $r.t=="pr" and $old.h!="-" and $old.h!=$r.h then [{e:"new commit"}] else [] end)) end)
+    | map(. + {n:$r.n,t:$r.t,u:$r.u,o:0,title:$r.title,lines:[]})) | add // []) as $ev
+| ($C1[0]|map(select((lg|ascii_downcase)!=$me and .created_at>$base and ($S["issue \(.id)"]|not))
+    | {n:inum(.issue_url),k:"issue \(.id)",u:.created_at,line:"issue \(.id) \(lg) \(.created_at): \(txt)"})|map(select(.n>0))) as $cc1
+| ($C2[0]|map(select((lg|ascii_downcase)!=$me and .created_at>$base and ($S["inline \(.id)"]|not))
+    | {n:inum(.pull_request_url),k:"inline \(.id)",u:.created_at,line:"inline \(.id) \(lg) \(.created_at) \(.path):\(.line // .original_line // 0): \(txt)"})|map(select(.n>0))) as $cc2
+| ($RV[0]|map(.n as $n|.reviews[]|select((lg|ascii_downcase)!=$me and .state!="PENDING" and (.submitted_at // "")>$base and ($S["review \(.id)"]|not))
+    | {n:$n,k:"review \(.id)",u:.submitted_at,line:"review \(.id) \(lg) \(.submitted_at) \(.state): \(txt)"})) as $rvs
+| def grp($e;$o): group_by(.n)|map({e:$e,n:.[0].n,u:(map(.u)|max),o:$o,lines:map(.line)});
+  ($ev + (($cc1+$cc2)|grp("new comment";1)) + ($rvs|grp("new review";2))
+   | map(. as $x | $RM[($x.n|tostring)] as $r | $IM[($x.n|tostring)] as $i
+         | . + {t:($x.t // $r.t // $i.t // "issue"),title:($x.title // $r.title // "")})
+   | sort_by([.u,.n,.o])) as $mails
+| ($rec|map({t,n,s,h})) as $upd
+| ((($items|map(. as $x|select(($upd|any(.n==$x.n))|not))) + $upd) as $all
+   | (($all|map(select(.s=="OPEN"))) + ($all|map(select(.s!="OPEN"))|.[-500:]))) as $newitems
+| {mails:($mails|map(. as $m | {subject:"\($label) #\($m.n): \($m.e)",
+     body:(([$web+"/"+(if $m.t=="pr" then "pull" else "issues" end)+"/"+($m.n|tostring)]
+            + (if $m.title!="" then ["Title: "+($m.title|one)] else [] end) + $m.lines)|join("\n"))})),
+   items:($newitems|map("\(.t) \(.n) \(.s) \(.h)")),
+   seen:(($seen + ([$cc1[],$cc2[],$rvs[]]|map(.k)))|.[-5000:]),
+   maxu:([$L[0][].updated_at,$C1[0][].updated_at,$C2[0][].updated_at]|max)}
+JQ
+)
+
+repo_later() { # a later pass: what changed since the last one
+  local since base q l c1 c2 cand n i=0 det rv out total rest web ms W
+  since=$(cat "$STATE/since") || { fail "read since"; return 1; }
+  base=$(cat "$STATE/base" 2>/dev/null) || base=$since
+  q=$(iso_add "$since" -60) || { fail "date arithmetic"; return 1; }
+  W=$(mktemp -d "$STATE/work.XXXXXX") || { fail "mktemp"; return 1; }
+  l=$(gha --paginate "repos/$OR/issues?state=all&sort=updated&direction=asc&since=$q&per_page=100") || { rm -rf "$W"; fail "gh api issues"; return 1; }
+  c1=$(gha --paginate "repos/$OR/issues/comments?since=$q&per_page=100") || { rm -rf "$W"; fail "gh api issue comments"; return 1; }
+  c2=$(gha --paginate "repos/$OR/pulls/comments?since=$q&per_page=100") || { rm -rf "$W"; fail "gh api inline comments"; return 1; }
+  jq -s 'add // []' <<<"$l" > "$W/l" && jq -s 'add // []' <<<"$c1" > "$W/c1" && jq -s 'add // []' <<<"$c2" > "$W/c2" || { rm -rf "$W"; fail "jq (lists)"; return 1; }
+  cand=$({ cat "$STATE/pending" 2>/dev/null; jq -r '.[]|select(.pull_request)|.number' "$W/l"; } | grep -E '^[0-9]+$' | awk '!s[$0]++')
+  : > "$W/det"; : > "$W/rev"; : > "$W/pending"
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    if [ "$i" -ge "$REPO_MAX_ITEMS" ]; then echo "$n" >> "$W/pending"; continue; fi
+    i=$((i+1))
+    det=$(gha "repos/$OR/pulls/$n") || { rm -rf "$W"; fail "gh api pull $n"; return 1; }
+    printf '%s\n' "$det" | jq -c . >> "$W/det" || { rm -rf "$W"; fail "jq (pull $n)"; return 1; }
+    rv=$(gha --paginate "repos/$OR/pulls/$n/reviews") || { rm -rf "$W"; fail "gh api reviews"; return 1; }
+    printf '%s\n' "$rv" | jq -s -c --argjson n "$n" '{n:$n,reviews:(add // [])}' >> "$W/rev" || { rm -rf "$W"; fail "jq (reviews)"; return 1; }
+  done <<<"$cand"
+  web="https://${HOSTN:-github.com}/$OR"
+  jq -s . "$W/det" > "$W/d" && jq -s . "$W/rev" > "$W/r" || { rm -rf "$W"; fail "jq (pulls)"; return 1; }
+  jq -R -s 'split("\n")|map(select(length>0))' "$STATE/seen" > "$W/seen" 2>/dev/null || echo '[]' > "$W/seen"
+  { jq -R -s 'split("\n")|map(select(length>0)|split(" ")|{t:.[0],n:(.[1]|tonumber),s:.[2],h:.[3]})' "$STATE/items" > "$W/items"; } 2>/dev/null || echo '[]' > "$W/items"
+  out=$(jq -n --slurpfile L "$W/l" --slurpfile C1 "$W/c1" --slurpfile C2 "$W/c2" --slurpfile D "$W/d" --slurpfile RV "$W/r" \
+    --slurpfile seen_ "$W/seen" --slurpfile items_ "$W/items" --arg base "$base" --arg me "$LME" --arg label "$LABEL" --arg web "$web" \
+    '$seen_[0] as $seen | $items_[0] as $items | '"$REPO_JQ") || { rm -rf "$W"; fail "jq (repo pass)"; return 1; }
+  total=$(jq '.mails|length' <<<"$out")
+  while IFS= read -r m; do
+    send "$(jq -r .subject <<<"$m")" "$(jq -r .body <<<"$m")"
+  done < <(jq -c --argjson k "$REPO_MAX_MAILS" '.mails[0:$k][]' <<<"$out")
+  rest=$((total - REPO_MAX_MAILS))
+  [ "$rest" -gt 0 ] && send "$LABEL: $rest more updates" "$rest more updates in $LABEL were not mailed; open $web"
+  wfile "$STATE/items" "$(jq -r '.items[]' <<<"$out")"; wfile "$STATE/seen" "$(jq -r '.seen[]' <<<"$out")"
+  cp "$W/pending" "$STATE/pending" 2>/dev/null
+  ms=$(jq -r '.maxu // empty' <<<"$out"); [ -n "$ms" ] && [[ $ms > $since ]] && wfile "$STATE/since" "$ms"
+  rm -rf "$W"
+  return 0
+}
+pass_repo() { # one polling pass for a whole repo; returns 1 (having changed nothing) when any fetch fails
+  if [ -f "$STATE/since" ]; then repo_later; else repo_first; fi
+}
+
 backoff_sleep() { # seconds to sleep: INTERVAL, or min(INTERVAL * 2^failures, 900) after failed passes with BACKOFF set
   if [ -n "$BACKOFF" ] && [ "$FAILS" -gt 0 ]; then awk -v i="$INTERVAL" -v n="$FAILS" 'BEGIN{s=i; for(k=0;k<n;k++){s*=2; if(s>=900){s=900;break}} if(s>900)s=900; printf "%s", s}'
   else printf '%s' "$INTERVAL"; fi
 }
 
+[ "$MODE" = repo ] && ITEM=$(jq -nc --arg t "$OR" --arg u "https://${HOSTN:-github.com}/$OR" '{title:$t,url:$u}')
 while true; do
   ERR=""
-  if [ "$MODE" = issue ]; then pass_issue; rc=$?; else pass; rc=$?; fi
+  if [ "$MODE" = issue ]; then pass_issue; rc=$?; elif [ "$MODE" = repo ]; then pass_repo; rc=$?; else pass; rc=$?; fi
   case $rc in 1) FAILS=$((FAILS+1));; *) FAILS=0;; esac
   if [ $rc -eq 1 ]; then write_status false; else write_status true; fi
   [ $rc -eq 2 ] && exit 0
