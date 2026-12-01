@@ -35,7 +35,7 @@ mkdir -p "$T/cwd"
 go() { (cd "$T/cwd" && perl -e 'alarm 20; exec @ARGV' env GH="$G" GH_LOG="$T/gh.log" JIRA_LOG="$T/jira.log" REPO=o/r ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err" >"$T/out"); rc=$?
   nmail=$(find "$T/box/wake" -type f 2>/dev/null | wc -l | tr -d ' '); ncalls=0; [ -f "$T/gh.log" ] && ncalls=$(wc -l < "$T/gh.log" | tr -d ' '); }
 SD="$T/state/state-o_r-1"; ID="$T/state/state-o_r-issue-7"
-check "marker: pr-watch-api: 2 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 2$"'
+check "marker: pr-watch-api: 3 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 3$"'
 fresh; go PR=1 ISSUE=7;  check "ISSUE and PR together: exit 2" '[ $rc -eq 2 ] && [ $nmail -eq 0 ]'
 fresh; go PR=1 REPO=-x/y; check "REPO with a leading dash: exit 2 with a message" '[ $rc -eq 2 ] && grep -q "REPO" "$T/err"'
 for bad in 'o/r r' 'o/../r' 'o' 'o//r' 'a/b/c/d' "o/r$(printf '\t')x" "o/r$(printf '\001')"; do
@@ -129,5 +129,20 @@ for round in 1 2 3; do
   for p in $(jq -r .pid "$SD/watch.json" 2>/dev/null); do pkill -P $p 2>/dev/null; kill $p 2>/dev/null; done; wait
   check "SINGLE lock is gone after the winner starts" '[ ! -d "$SD/watch.lock" ]'
 done
+
+# --- api 3: WATCH_ROLE header ---
+fresh; go PR=1; check "WATCH_ROLE unset: no role line in the mail and no role in watch.json" '[ $rc -eq 0 ] && [ $nmail -ge 1 ] && ! grep -rq "^role:" "$T/box/wake"'
+fresh; go PR=1 OBSERVE=1 WATCH_ROLE=; check "WATCH_ROLE empty: no role line, no role in watch.json" '! grep -rq "^role:" "$T/box/wake" && jq -e "has(\"role\")|not" "$SD/watch.json" >/dev/null'
+for role in review contribute; do
+  fresh; go PR=1 OBSERVE=1 MAIL_ABOUT=chat WATCH_ROLE=$role
+  f=$(find "$T/box/wake" -type f | head -1)
+  check "WATCH_ROLE=$role: role line after kind and before about" '[ "$(sed -n "4,6p" "$f" | tr "\n" "|")" = "kind: pr-update|role: '$role'|about: chat|" ]'
+  check "WATCH_ROLE=$role: every mail carries it and watch.json has it" '[ $(grep -rl "^role: '$role'$" "$T/box/wake" | wc -l | tr -d " ") -eq $nmail ] && [ "$(jq -r .role "$SD/watch.json")" = '$role' ]'
+done
+fresh; go ISSUE=7 WATCH_ROLE=contribute; check "WATCH_ROLE on an issue watch: role line, kind issue-update" 'grep -rq "^role: contribute$" "$T/box/wake" && grep -rq "^kind: issue-update" "$T/box/wake"'
+for bad in "review
+contribute" admin "review " Review "contribute
+from: x"; do
+  fresh; go PR=1 WATCH_ROLE="$bad"; check "bad WATCH_ROLE rejected: $(printf '%s' "$bad" | tr -c '[:print:]' '?')" '[ $rc -eq 2 ] && grep -q "WATCH_ROLE" "$T/err" && [ $nmail -eq 0 ]'; done
 
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

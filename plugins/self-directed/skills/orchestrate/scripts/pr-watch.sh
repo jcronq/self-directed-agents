@@ -1,5 +1,5 @@
 #!/bin/bash
-# pr-watch-api: 2
+# pr-watch-api: 3
 # Watches one PR or one issue (and optionally its Jira ticket) and turns each change into one wake mail.
 # Usage: MAIL_BOX=<dir> REPO=owner/name PR=123 pr-watch.sh   (or ISSUE=45; see pr-watch.md for every variable)
 # Bash 3.2 compatible (macOS default). Needs: gh (authenticated), jq, perl; python3 only when JIRA_API_SCRIPT is set.
@@ -18,6 +18,7 @@ MAIL_ABOUT=${MAIL_ABOUT:-}                                 # optional value for 
 INTERVAL=${INTERVAL:-60}
 ONCE=${ONCE:-}                                             # non-empty: one pass, then exit
 DELIVERY=${DELIVERY:-wake}                                 # wake|ambient: the mailbox directory the mails are written into
+WATCH_ROLE=${WATCH_ROLE:-}                                 # review|contribute: a `role:` header in each mail (advisory, nothing is enforced)
 SINGLE=${SINGLE:-}; BACKOFF=${BACKOFF:-}                   # non-empty: refuse a second watcher; double the sleep after failed passes
 OBSERVE=${OBSERVE:-}; WATCH_ID=${WATCH_ID:-}               # OBSERVE=1 (or WATCH_ID, SINGLE, ISSUE): write watch.json, status.json, events.jsonl
 JIRA=${JIRA:-}; JIRA_ME=${JIRA_ME:-}                       # optional ticket key; display name whose comments to ignore
@@ -37,6 +38,7 @@ N=$((10#$N)); PR=$N
 [ -z "$JIRA" ] || [[ $JIRA =~ ^[A-Z][A-Z0-9_]+-[0-9]+$ ]] || { echo "pr-watch: JIRA must be a ticket key like ABC-123" >&2; exit 2; }
 [[ $INTERVAL =~ ^[0-9]+(\.[0-9]+)?$ ]] && ! [[ $INTERVAL =~ ^0+(\.0+)?$ ]] || { echo "pr-watch: INTERVAL must be a number above 0 (digits, optional fraction)" >&2; exit 2; }
 case "$DELIVERY" in wake|ambient) ;; *) echo "pr-watch: DELIVERY must be wake or ambient" >&2; exit 2;; esac
+case "$WATCH_ROLE" in ""|review|contribute) ;; *) echo "pr-watch: WATCH_ROLE must be review or contribute" >&2; exit 2;; esac
 OR=$R; HOSTN=""; case "$R" in */*/*) HOSTN=${R%%/*}; OR=${R#*/};; esac   # OWNER/REPO, and the GHE host when given
 gha() { if [ -n "$HOSTN" ]; then "$GH" api --hostname "$HOSTN" "$@"; else "$GH" api "$@"; fi; }
 ME=${ME:-$(gha user --jq .login 2>/dev/null)}              # your own GitHub login: its comments are not reported
@@ -103,18 +105,20 @@ on_exit() { # keep the last status and add the exit code
 if [ -n "$OBS" ]; then
   if [ -n "$SINGLE" ]; then trap unlock EXIT; lock; single_check; fi
   wjson "$STATE/watch.json" "$(jq -n --arg kind "$MODE" --arg repo "$R" --argjson n "$N" --arg jira "$JIRA" --arg box "$BOX" --arg about "$MAIL_ABOUT" \
-    --arg del "$DELIVERY" --argjson iv "$INTERVAL" --argjson pid $$ --arg st "$STARTED" --arg wid "$WATCH_ID" \
-    '{v:1,kind:$kind,repo:$repo,number:$n}+(if $jira!="" then {jira:$jira} else {} end)+{mailBox:$box}+(if $about!="" then {about:$about} else {} end)+{delivery:$del,intervalSec:$iv,pid:$pid,startedAt:$st}+(if $wid!="" then {watchId:$wid} else {} end)')"
+    --arg del "$DELIVERY" --argjson iv "$INTERVAL" --argjson pid $$ --arg st "$STARTED" --arg wid "$WATCH_ID" --arg role "$WATCH_ROLE" \
+    '{v:1,kind:$kind,repo:$repo,number:$n}+(if $jira!="" then {jira:$jira} else {} end)+{mailBox:$box}+(if $about!="" then {about:$about} else {} end)+(if $role!="" then {role:$role} else {} end)+{delivery:$del,intervalSec:$iv,pid:$pid,startedAt:$st}+(if $wid!="" then {watchId:$wid} else {} end)')"
   unlock; trap on_exit EXIT
 fi
 
 send() { # subject, body: write to tmp, then rename into the delivery dir so a reader never sees a partial file
-  local ts rand name about=""
+  local ts rand name about="" role=""
   ts=$(perl -MTime::HiRes=gettimeofday -MPOSIX=strftime -e '($s,$u)=gettimeofday; printf "%s.%06dZ", strftime("%Y%m%dT%H%M%S",gmtime $s), $u')
   rand=$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 6); name=$ts-pr-watch-$rand.md
   [ -n "$MAIL_ABOUT" ] && about="about: $MAIL_ABOUT
 "
-  printf -- '---\nfrom: pr-watch\nsubject: "%s"\nkind: %s\n%s---\n%s\n' "$1" "$KIND" "$about" "$2" > "$BOX/tmp/$name"
+  [ -n "$WATCH_ROLE" ] && role="role: $WATCH_ROLE
+"
+  printf -- '---\nfrom: pr-watch\nsubject: "%s"\nkind: %s\n%s%s---\n%s\n' "$1" "$KIND" "$role" "$about" "$2" > "$BOX/tmp/$name"
   mv "$BOX/tmp/$name" "$BOX/$DELIVERY/$name"
   [ -n "$OBS" ] && { jq -nc --arg ts "$(iso)" --arg s "$1" --arg k "$KIND" --arg m "${name%.md}" '{ts:$ts,subject:$s,kind:$k,mail:$m}' >> "$STATE/events.jsonl"; } 2>/dev/null
   return 0
