@@ -268,7 +268,7 @@ check "trust: orgs file has the epoch first and lowercase logins" '[ "$(sed -n 1
 mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs
 check "trust: a failing user/orgs call leaves the pass successful, private trusted and every public repo untrusted" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:false 3:false 4:false " ] && [ ! -f "$MD/orgs" ]'
 mfx trust; mfresh; mkdir -p "$MD"; printf '1\nacme\n' > "$MD/orgs"; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs
-check "trust: a failed refresh keeps the old orgs file and uses it" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:false 3:true 4:false " ] && [ "$(sed -n 2p "$MD/orgs")" = acme ]'
+check "trust: a failed refresh keeps the old orgs file and uses it (an org's public repo stays trusted; the account itself always is)" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:true 4:false " ] && [ "$(sed -n 2p "$MD/orgs")" = acme ]'
 mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0; c1=$(grep -c "user/orgs" "$T/gh.log"); mpass MENTIONS_SINCE=$SINCE0; c2=$(grep -c "user/orgs" "$T/gh.log")
 check "trust: orgs are fetched once and cached for an hour" '[ "$c1" = 1 ] && [ "$c2" = 0 ]'
 mpass MENTIONS_SINCE=$SINCE0 PATH="$T/skew2:$PATH" SKEW=3700; check "trust: after an hour the orgs are fetched again (clock seam)" '[ $(grep -c "user/orgs" "$T/gh.log") -eq 1 ]'
@@ -298,7 +298,7 @@ seq 1 2000 | sed 's/$/.1/' > "$MD/seen"; mpass MENTIONS_SINCE=$SINCE0
 check "trim: over 1000 lines is cut to the last 500, every line valid JSON, the newest kept; seen cut to 2000" '[ $nl -eq 500 ] && jq -e . "$MD/mentions.jsonl" >/dev/null && jq -e "select(.number==22)" "$MD/mentions.jsonl" >/dev/null && [ $(wc -l < "$MD/seen" | tr -d " ") -eq 2000 ] && tail -1 "$MD/seen" | grep -q "^1006\."'
 
 # failure
-mfx basic; mfresh; mpass; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=notifications
+mfx basic; mfresh; mkdir -p "$MD"; echo 2026-11-30T00:00:00Z > "$MD/since"; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=notifications
 check "failure: a failing notifications call skips the pass: exit 1, no lines, no seen, status ok false, one stderr line" '[ $rc -eq 1 ] && [ $nl -eq 0 ] && [ ! -e "$MD/seen" ] && grep -q "skipping this pass" "$T/err" && jq -e ".ok==false" "$MD/status.json" >/dev/null'
 mpass MENTIONS_SINCE=$SINCE0; check "failure: the next good pass records the mentions" '[ $rc -eq 0 ] && [ $nl -eq 6 ] && jq -e ".ok" "$MD/status.json" >/dev/null'
 mfx basic; mfresh; mpass GH_FAIL=date; check "failure: a failing first-pass Date call: exit 1, no since file, status ok false" '[ $rc -eq 1 ] && [ ! -e "$MD/since" ] && jq -e ".ok==false" "$MD/status.json" >/dev/null'
