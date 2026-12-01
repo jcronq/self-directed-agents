@@ -35,10 +35,11 @@ package in parallel, reviewers gate each package as it finishes, and an integrat
 | `templates/HANDOFF.md`, `templates/memory-note.md` | Resume a long effort on a fresh session or host; record a correction | Any agent |
 | `prompts/` + `schemas.md` | Role prompts (worker, lens reviewers: correctness, architecture, UX, documentation truth; final reviewer, use tester, triage, integrator) and the report schemas | Any orchestrator, or by hand |
 | `plugins/self-directed/` | Claude Code plugin: `orchestrate`, `project-profile`, `brainstorm`, `write-plan`, `debug` and `test-first` skills, plus two Workflow scripts (`reviewed-build`, `acceptance-gate`) | Claude Code |
-| `plugins/self-directed/skills/orchestrate/scripts/pr-watch.sh` (docs in `pr-watch.md`; `pr-watch` on PATH after `install.sh claude`) | PR watcher: wakes the agent on new heads, checks, reviews, comments, unresolved threads and merge-state changes, and reports already-unanswered comments at start | `gh`, `jq`, bash |
+| `plugins/self-directed/skills/orchestrate/scripts/pr-watch.sh` (docs in `pr-watch.md`; `pr-watch` on PATH after `install.sh claude`) | PR and issue watcher (`PR=` or `ISSUE=`): wakes the agent on new heads, checks, reviews, comments, unresolved threads, label and merge-state changes, and reports already-unanswered comments at start; optional `DELIVERY`, `SINGLE`, `BACKOFF` and state files | `gh`, `jq`, bash |
 | `tests/workflows.test.mjs` | Control-flow tests for the Workflow scripts with a mocked `agent()` (`node tests/workflows.test.mjs`) | Node |
 | `tests/skills.test.sh` | Offline checks of the skills: names, descriptions, credit lines, notice text, no leftover Superpowers residue (`bash tests/skills.test.sh`) | bash |
-| `tests/pr-watch.test.sh` | Offline test of the PR watcher with a stub `gh` (`bash tests/pr-watch.test.sh`) | bash |
+| `tests/pr-watch.test.sh` | Offline test of the PR and issue watcher with stub `gh` and Jira (`tests/stubs/`) (`bash tests/pr-watch.test.sh`) | bash |
+| `tests/pr-watch-compat.test.sh` | Compatibility guard: the PR-mode mails and state files of the watcher against a recorded golden (`bash tests/pr-watch-compat.test.sh`) | bash |
 | `plugins/self-directed/skills/{brainstorm,write-plan,debug,test-first}/` | Four skills adapted from Superpowers: turn a vague big ask into a design, write a plan in the kit's package shape, find a root cause before fixing, test first. Each is scaled by effort level and never delays a small ask | Claude Code (plugin), or read as markdown |
 | `THIRD_PARTY_NOTICES.md` | Superpowers MIT notice and what was adapted, file by file | Any |
 | `extras/stop-evidence-hook/` | Optional Stop hook that bounces "done" claims made without evidence | Claude Code |
