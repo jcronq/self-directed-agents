@@ -11,8 +11,6 @@ if [ -n "${ISSUE:-}" ]; then MODE=issue; N=$ISSUE; else MODE=pr; N=${PR:-}; fi
 [ -n "$N" ] || { echo "pr-watch: set PR=<number> (or ISSUE=<number>)" >&2; exit 2; }
 PR=$N
 GH=${GH:-gh}                                               # the gh binary; point at a stub to simulate failures
-ME=${ME:-$("$GH" api user --jq .login 2>/dev/null)}        # your own GitHub login: its comments are not reported
-[ -n "$ME" ] || { echo "pr-watch: set ME=<your GitHub login> (gh api user failed)" >&2; exit 2; }
 if [ -n "${MAIL_BOX:-}" ]; then BOX=$MAIL_BOX
 elif [ -n "${MAIL_ROOT:-}" ] && [ -n "${MAIL_TO:-}" ]; then BOX=$MAIL_ROOT/$MAIL_TO
 else echo "pr-watch: set MAIL_BOX=<mailbox dir> (or MAIL_ROOT and MAIL_TO); wake mail goes to <box>/wake" >&2; exit 2; fi
@@ -29,12 +27,20 @@ bad() { # value -> true when it has a leading dash, whitespace, a control charac
   case "$1" in -*|*..*) return 0;; esac
   [[ $1 =~ [[:space:][:cntrl:]] ]]
 }
+[[ $BOX == /* ]] && ! [[ $BOX =~ [[:cntrl:]] ]] || { echo "pr-watch: MAIL_BOX (or MAIL_ROOT/MAIL_TO) must be an absolute path with no control characters" >&2; exit 2; }
+[ -z "${MAIL_TO:-}" ] || { ! bad "$MAIL_TO" && [[ $MAIL_TO != */* ]]; } || { echo "pr-watch: MAIL_TO must have no slash, whitespace, control characters, .. or leading dash" >&2; exit 2; }
+[[ $MAIL_ABOUT =~ [[:cntrl:]] ]] && { echo "pr-watch: MAIL_ABOUT must not contain newlines or control characters" >&2; exit 2; }
+[ -z "${STATE_DIR:-}" ] || { [[ $STATE_DIR == /* ]] && ! [[ $STATE_DIR =~ [[:cntrl:]] ]]; } || { echo "pr-watch: STATE_DIR must be an absolute path with no control characters" >&2; exit 2; }
 [[ $R =~ ^[^/]+/[^/]+(/[^/]+)?$ ]] && ! bad "$R" || { echo "pr-watch: REPO must be OWNER/REPO or HOST/OWNER/REPO, no leading dash, whitespace, control characters or .." >&2; exit 2; }
 [[ $N =~ ^[0-9]+$ ]] || { echo "pr-watch: PR and ISSUE must be digits" >&2; exit 2; }
-[ -z "$JIRA" ] || { ! bad "$JIRA" && [[ $JIRA != */* ]]; } || { echo "pr-watch: JIRA must have no whitespace, control characters, slash, .. or leading dash" >&2; exit 2; }
+N=$((10#$N)); PR=$N
+[ -z "$JIRA" ] || [[ $JIRA =~ ^[A-Z][A-Z0-9_]+-[0-9]+$ ]] || { echo "pr-watch: JIRA must be a ticket key like ABC-123" >&2; exit 2; }
 [[ $INTERVAL =~ ^[0-9]+(\.[0-9]+)?$ ]] && ! [[ $INTERVAL =~ ^0+(\.0+)?$ ]] || { echo "pr-watch: INTERVAL must be a number above 0 (digits, optional fraction)" >&2; exit 2; }
 case "$DELIVERY" in wake|ambient) ;; *) echo "pr-watch: DELIVERY must be wake or ambient" >&2; exit 2;; esac
 OR=$R; HOSTN=""; case "$R" in */*/*) HOSTN=${R%%/*}; OR=${R#*/};; esac   # OWNER/REPO, and the GHE host when given
+gha() { if [ -n "$HOSTN" ]; then "$GH" api --hostname "$HOSTN" "$@"; else "$GH" api "$@"; fi; }
+ME=${ME:-$(gha user --jq .login 2>/dev/null)}              # your own GitHub login: its comments are not reported
+[ -n "$ME" ] || { echo "pr-watch: set ME=<your GitHub login> (gh api user failed)" >&2; exit 2; }
 if [ "$MODE" = issue ]; then KIND=issue-update; STATE=${STATE_DIR:-$HOME/.pr-watch}/state-$(printf '%s' "$R" | tr '/' '_')-issue-$N; LABEL="Issue $N"
 else KIND=pr-update; STATE=${STATE_DIR:-$HOME/.pr-watch}/state-$(printf '%s' "$R" | tr '/' '_')-$PR; LABEL="PR $N"; fi
 [ "$MODE" = issue ] || [ -n "$OBSERVE" ] || [ -n "$WATCH_ID" ] || [ -n "$SINGLE" ] && OBS=1 || OBS=""
@@ -59,14 +65,28 @@ proc_start() { # pid -> the process start time as UTC ISO (from ps lstart, 1 s r
 }
 STARTED=$(proc_start $$); [ -n "$STARTED" ] || STARTED=$(iso)
 
-if [ -n "$SINGLE" ] && [ -f "$STATE/watch.json" ]; then # a live pr-watch.sh with the recorded start time already owns this state folder
+LOCK="$STATE/watch.lock"; LOCKED=""
+unlock() { [ -n "$LOCKED" ] && { rm -rf "$LOCK"; LOCKED=""; }; return 0; }
+lock() { # mkdir is atomic: one starter at a time checks and writes watch.json; a lock whose owner is dead is stale
+  local i=0 p
+  while ! mkdir "$LOCK" 2>/dev/null; do
+    p=$(cat "$LOCK/pid" 2>/dev/null); i=$((i+1))
+    if { [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; } || [ $i -gt 100 ]; then rm -rf "$LOCK"; i=0; continue; fi
+    sleep 0.1
+  done
+  echo $$ > "$LOCK/pid"; LOCKED=1
+}
+single_check() { # exit 3 when watch.json names a live pr-watch process with the recorded start time
+  local opid ostart
+  [ -f "$STATE/watch.json" ] || return 0
   opid=$(jq -r '.pid // empty' "$STATE/watch.json" 2>/dev/null); ostart=$(jq -r '.startedAt // empty' "$STATE/watch.json" 2>/dev/null)
   if [[ $opid =~ ^[0-9]+$ ]] && [ "$opid" != $$ ] && kill -0 "$opid" 2>/dev/null; then
     case "$(ps -o command= -p "$opid" 2>/dev/null)" in
       *pr-watch*) [ -n "$ostart" ] && [ "$(proc_start "$opid")" = "$ostart" ] && { echo "pr-watch: another watcher (pid $opid) already runs for $STATE (SINGLE=1)" >&2; exit 3; };;
     esac
   fi
-fi
+  return 0
+}
 
 FAILS=0; ENDED=""; ERR=""; ITEM='{}'; INTERVAL_SEC=$INTERVAL
 status_json() { # ok -> the status.json body
@@ -81,10 +101,11 @@ on_exit() { # keep the last status and add the exit code
   else wjson "$STATE/status.json" "$(jq -n --arg ts "$(iso)" --argjson iv "$INTERVAL_SEC" --argjson c "$rc" '{v:1,ts:$ts,ok:false,consecutiveFailures:0,intervalSec:$iv,exitCode:$c}')"; fi
 }
 if [ -n "$OBS" ]; then
+  if [ -n "$SINGLE" ]; then trap unlock EXIT; lock; single_check; fi
   wjson "$STATE/watch.json" "$(jq -n --arg kind "$MODE" --arg repo "$R" --argjson n "$N" --arg jira "$JIRA" --arg box "$BOX" --arg about "$MAIL_ABOUT" \
     --arg del "$DELIVERY" --argjson iv "$INTERVAL" --argjson pid $$ --arg st "$STARTED" --arg wid "$WATCH_ID" \
     '{v:1,kind:$kind,repo:$repo,number:$n}+(if $jira!="" then {jira:$jira} else {} end)+{mailBox:$box}+(if $about!="" then {about:$about} else {} end)+{delivery:$del,intervalSec:$iv,pid:$pid,startedAt:$st}+(if $wid!="" then {watchId:$wid} else {} end)')"
-  trap on_exit EXIT
+  unlock; trap on_exit EXIT
 fi
 
 send() { # subject, body: write to tmp, then rename into the delivery dir so a reader never sees a partial file
@@ -106,7 +127,6 @@ newlines() { # file, current text -> lines in text that are not in file
   comm -13 <(sort "$1") <(sort <<<"$2") | grep -v '^$'
 }
 fail() { ERR="$1 failed"; echo "pr-watch: $1 failed; skipping this pass (no mail, no state written)" >&2; return 1; }
-gha() { if [ -n "$HOSTN" ]; then "$GH" api --hostname "$HOSTN" "$@"; else "$GH" api "$@"; fi; }
 
 threads() { # all unresolved review threads not last answered by ME, paging until hasNextPage is false
   local after="" page nodes="" q
@@ -235,7 +255,7 @@ pass_issue() { # one polling pass for an issue; same return codes as pass
   jira_comments || return 1
   if [ -n "$OBS" ]; then
     jira_meta
-    ITEM=$(jq -c --argjson cc "$(jq 'length' <<<"$ci" 2>/dev/null || echo 0)" --arg js "$JSTATUS" --arg jt "$JTITLE" \
+    ITEM=$(jq -c --argjson cc "$(jq -s 'add|length' <<<"$ci" 2>/dev/null || echo 0)" --arg js "$JSTATUS" --arg jt "$JTITLE" \
       '{title:(.title // ""),url:.url,state:.state,labels:[.labels[].name],commentCount:$cc}+(if $js!="" then {jiraStatus:$js} else {} end)+(if $jt!="" then {jiraTitle:$jt} else {} end)' <<<"$v" 2>/dev/null) || ITEM='{}'
     [ -n "$ITEM" ] || ITEM='{}'
   fi

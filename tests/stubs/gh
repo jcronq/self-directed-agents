@@ -12,7 +12,7 @@ plan() { # -> sets $o to the outcome for this view call
 }
 comments='[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"question?"}]'
 case "$args" in
-  "api user"*) echo me;;
+  "api user"*|"api --hostname "*" user"*) echo me;;
   *graphql*) out '{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}';;
   *issues/*/comments*) out "${GH_ISSUE_COMMENTS:-$comments}";;
   *pulls/*/comments*|*pulls/*/reviews*) out '[]';;

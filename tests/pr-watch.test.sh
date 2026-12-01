@@ -73,13 +73,13 @@ fresh; go PR=1 DELIVERY=ambient; check "DELIVERY=ambient writes into ambient/ an
 fresh; go PR=1 OBSERVE=1 GH_PLAN=f; check "failed pass: status.json is valid JSON with ok false, failures 1, exitCode 1" 'jq -e ".ok==false and .consecutiveFailures==1 and .exitCode==1 and .v==1 and (.error|length>0)" "$SD/status.json" >/dev/null'
 check "watch.json written at start: kind, repo, number, pid, startedAt, delivery, intervalSec" 'jq -e ".v==1 and .kind==\"pr\" and .repo==\"o/r\" and .number==1 and (.pid|type==\"number\") and (.startedAt|test(\"^[0-9]{4}-\")) and .delivery==\"wake\" and .intervalSec==60 and (.mailBox|length>0)" "$SD/watch.json" >/dev/null'
 fresh; go PR=1 WATCH_ID=w1 ISSUE=; check "WATCH_ID alone enables the files and lands in watch.json" '[ "$(jq -r .watchId "$SD/watch.json")" = w1 ] && [ -f "$SD/status.json" ]'
-fresh; go PR=1 OBSERVE=1 GH_CHECKS='[{"name":"a","conclusion":"SUCCESS","status":"COMPLETED"}]' JIRA=K-1 JIRA_API_SCRIPT="$J" JIRA_ME=Me
+fresh; go PR=1 OBSERVE=1 GH_CHECKS='[{"name":"a","conclusion":"SUCCESS","status":"COMPLETED"}]' JIRA=KK-1 JIRA_API_SCRIPT="$J" JIRA_ME=Me
 check "status.json item: title, draft, state, checks, mergeState, Jira status and title" 'jq -e ".ok and .item.title==\"A PR\" and .item.draft==true and .item.state==\"OPEN\" and .item.checks==\"passing\" and .item.mergeState==\"CLEAN\" and .item.jiraStatus==\"In Review\" and .item.jiraTitle==\"Fix the thing\"" "$SD/status.json" >/dev/null'
 check "events.jsonl: one line per mail, with ts, subject, kind, mail" '[ $(wc -l < "$SD/events.jsonl" | tr -d " ") -eq $(find "$T/box/wake" -type f | wc -l | tr -d " ") ] && [ $(wc -l < "$SD/events.jsonl" | tr -d " ") -ge 1 ] && jq -e "has(\"ts\") and has(\"subject\") and .kind==\"pr-update\" and (.mail|test(\"pr-watch\"))" "$SD/events.jsonl" >/dev/null'
-fresh; go PR=1 OBSERVE=1 JIRA=K-1 JIRA_API_SCRIPT="$J"; go PR=1 OBSERVE=1 JIRA=K-1 JIRA_API_SCRIPT="$J"
+fresh; go PR=1 OBSERVE=1 JIRA=KK-1 JIRA_API_SCRIPT="$J"; go PR=1 OBSERVE=1 JIRA=KK-1 JIRA_API_SCRIPT="$J"
 check "Jira metadata is cached: one meta read across two passes" '[ $(grep -c "fields=" "$T/jira.log") -eq 1 ]'
-go PR=1 OBSERVE=1 JIRA=K-1 JIRA_API_SCRIPT="$J" JIRA_META_EVERY=0; check "JIRA_META_EVERY=0 refreshes on every pass" '[ $(grep -c "fields=" "$T/jira.log") -eq 2 ]'
-fresh; go PR=1 OBSERVE=1 JIRA=K-1 JIRA_API_SCRIPT="$J" JIRA_FAIL=1; check "Jira failure skips the pass (exit 1) and status.json says ok false" '[ $rc -eq 1 ] && jq -e ".ok==false" "$SD/status.json" >/dev/null'
+go PR=1 OBSERVE=1 JIRA=KK-1 JIRA_API_SCRIPT="$J" JIRA_META_EVERY=0; check "JIRA_META_EVERY=0 refreshes on every pass" '[ $(grep -c "fields=" "$T/jira.log") -eq 2 ]'
+fresh; go PR=1 OBSERVE=1 JIRA=KK-1 JIRA_API_SCRIPT="$J" JIRA_FAIL=1; check "Jira failure skips the pass (exit 1) and status.json says ok false" '[ $rc -eq 1 ] && jq -e ".ok==false" "$SD/status.json" >/dev/null'
 
 mkdir -p "$T/bin"; printf '#!/bin/bash\necho "$1" >> "$SLEEPS"\n' > "$T/bin/sleep"; chmod +x "$T/bin/sleep"
 loop() { fresh; env PATH="$T/bin:$PATH" SLEEPS="$T/sleeps" GH="$G" GH_LOG="$T/gh.log" REPO=o/r PR=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>/dev/null >/dev/null; rc=$?; slept=$(tr '\n' ' ' < "$T/sleeps" 2>/dev/null); }
@@ -99,5 +99,34 @@ go PR=1 SINGLE=1; check "SINGLE=1: same pid but a different start time is stale 
 pkill -P $BG 2>/dev/null; kill $BG 2>/dev/null; wait $BG 2>/dev/null
 fresh; mkdir -p "$SD"; jq -n '{v:1,kind:"pr",pid:99999999,startedAt:"2026-01-01T00:00:00Z"}' > "$SD/watch.json"
 go PR=1 SINGLE=1; check "SINGLE=1: a dead pid in watch.json does not block" '[ $rc -eq 0 ]'
+
+
+# --- review round: GHE ME, paged issue comments, leading zeros, SINGLE race, header injection, JIRA key ---
+fresh; go PR=1 REPO=ghe.example.com/o/r ME=; check "GHE: the ME lookup (api user) carries --hostname" '[ $rc -eq 0 ] && grep -q -- "api --hostname ghe.example.com user" "$T/gh.log"'
+fresh; go ISSUE=7 GH_ISSUE_COMMENTS='[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"a"}][{"id":2,"user":{"login":"Rev"},"created_at":"2026-01-03T00:00:00Z","body":"b"}]'
+check "ISSUE with two comment pages: item.commentCount is 2 and the item is kept" 'jq -e ".item.commentCount==2 and .item.title==\"An issue\"" "$ID/status.json" >/dev/null'
+fresh; go PR=007 OBSERVE=1; check "PR=007 is normalised: state folder state-o_r-7, watch.json number 7" '[ -d "$T/state/state-o_r-7" ] && [ ! -d "$T/state/state-o_r-007" ] && [ "$(jq -r .number "$T/state/state-o_r-7/watch.json")" = 7 ]'
+fresh; go ISSUE=007; check "ISSUE=007 is normalised: state folder state-o_r-issue-7" '[ -d "$T/state/state-o_r-issue-7" ] && [ ! -d "$T/state/state-o_r-issue-007" ]'
+NL=$(printf 'a\nb')
+fresh; go PR=1 MAIL_ABOUT="$NL"; check "MAIL_ABOUT with a newline: exit 2" '[ $rc -eq 2 ] && grep -q MAIL_ABOUT "$T/err" && [ $nmail -eq 0 ]'
+fresh; go PR=1 MAIL_ABOUT="$(printf 'a\001b')"; check "MAIL_ABOUT with a control character: exit 2" '[ $rc -eq 2 ] && grep -q MAIL_ABOUT "$T/err"'
+for bad in 'a/b' '..' 'a b' "$(printf 'a\tb')"; do
+  fresh; go PR=1 MAIL_BOX= MAIL_ROOT="$T/root" MAIL_TO="$bad"; check "unsafe MAIL_TO rejected: $(printf '%s' "$bad" | tr -c '[:print:]' '?')" '[ $rc -eq 2 ] && grep -q MAIL_TO "$T/err"'; done
+fresh; go PR=1 MAIL_BOX= MAIL_ROOT="$T/root" MAIL_TO=ui-agent; check "valid MAIL_ROOT and MAIL_TO accepted" '[ $rc -eq 0 ] && [ -d "$T/root/ui-agent/wake" ]'
+fresh; go PR=1 MAIL_BOX=rel/box; check "relative MAIL_BOX rejected" '[ $rc -eq 2 ] && grep -q MAIL_BOX "$T/err"'
+fresh; go PR=1 MAIL_BOX="$T/box$(printf '\001')"; check "MAIL_BOX with a control character rejected" '[ $rc -eq 2 ] && grep -q MAIL_BOX "$T/err"'
+fresh; go PR=1 STATE_DIR=rel/state; check "relative STATE_DIR rejected" '[ $rc -eq 2 ] && grep -q STATE_DIR "$T/err"'
+fresh; go PR=1 STATE_DIR="$T/state${NL}x"; check "STATE_DIR with a newline rejected" '[ $rc -eq 2 ] && grep -q STATE_DIR "$T/err"'
+for bad in 'abc-1' 'A-1' 'ABC-1x' 'ABC-1?x=1' 'ABC' 'ABC-' 'AB.C-1'; do fresh; go PR=1 JIRA="$bad"; check "JIRA must be a key: '$bad' rejected" '[ $rc -eq 2 ] && grep -q JIRA "$T/err"'; done
+fresh; go PR=1 JIRA=AB_C2-12; check "JIRA key with digits and underscore accepted" '[ $rc -eq 0 ]'
+for round in 1 2 3; do
+  fresh; mkdir -p "$SD"; rm -f "$T/rc.a" "$T/rc.b"
+  for who in a b; do ( env GH="$G" GH_PLAN=o REPO=o/r PR=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" SINGLE=1 INTERVAL=30 perl -e 'alarm 40; exec @ARGV' bash "$S" >/dev/null 2>&1; echo $? > "$T/rc.$who" ) & done
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do { [ -f "$T/rc.a" ] || [ -f "$T/rc.b" ]; } && break; sleep 0.5; done; sleep 1
+  nrc=$(ls "$T"/rc.? 2>/dev/null | wc -l | tr -d ' '); codes=$(cat "$T"/rc.? 2>/dev/null | tr -d '\n')
+  check "SINGLE race round $round: exactly one of two simultaneous starts exits 3 (got: $nrc exited, codes '$codes')" '[ "$nrc" = 1 ] && [ "$codes" = 3 ]'
+  for p in $(jq -r .pid "$SD/watch.json" 2>/dev/null); do pkill -P $p 2>/dev/null; kill $p 2>/dev/null; done; wait
+  check "SINGLE lock is gone after the winner starts" '[ ! -d "$SD/watch.lock" ]'
+done
 
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

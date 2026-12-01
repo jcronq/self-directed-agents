@@ -34,6 +34,7 @@ package in parallel, reviewers gate each package as it finishes, and an integrat
 | `plugins/self-directed/skills/orchestrate/scripts/pr-watch.sh` (docs in `pr-watch.md`; `pr-watch` on PATH after `install.sh claude`) | PR and issue watcher (`PR=` or `ISSUE=`): wakes the agent on new heads, checks, reviews, comments, unresolved threads, label and merge-state changes, and reports already-unanswered comments at start; optional `DELIVERY`, `SINGLE`, `BACKOFF` and state files | `gh`, `jq`, bash |
 | `tests/workflows.test.mjs` | Control-flow tests for the Workflow scripts with a mocked `agent()` (`node tests/workflows.test.mjs`) | Node |
 | `tests/pr-watch.test.sh` | Offline test of the PR and issue watcher with stub `gh` and Jira (`tests/stubs/`) (`bash tests/pr-watch.test.sh`) | bash |
+| `tests/pr-watch-compat.test.sh` | Compatibility guard: the PR-mode mails and state files of the watcher against a recorded golden (`bash tests/pr-watch-compat.test.sh`) | bash |
 | `extras/stop-evidence-hook/` | Optional Stop hook that bounces "done" claims made without evidence | Claude Code |
 
 `AGENTS.md`, `prompts/`, `schemas.md` and the files in `templates/` are symlinks into the plugin, so
