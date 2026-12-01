@@ -35,7 +35,7 @@ mkdir -p "$T/cwd"
 go() { (cd "$T/cwd" && perl -e 'alarm 20; exec @ARGV' env GH="$G" GH_LOG="$T/gh.log" JIRA_LOG="$T/jira.log" REPO=o/r ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err" >"$T/out"); rc=$?
   nmail=$(find "$T/box/wake" -type f 2>/dev/null | wc -l | tr -d ' '); ncalls=0; [ -f "$T/gh.log" ] && ncalls=$(wc -l < "$T/gh.log" | tr -d ' '); }
 SD="$T/state/state-o_r-1"; ID="$T/state/state-o_r-issue-7"
-check "marker: pr-watch-api: 3 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 3$"'
+check "marker: pr-watch-api: 4 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 4$"'
 fresh; go PR=1 ISSUE=7;  check "ISSUE and PR together: exit 2" '[ $rc -eq 2 ] && [ $nmail -eq 0 ]'
 fresh; go PR=1 REPO=-x/y; check "REPO with a leading dash: exit 2 with a message" '[ $rc -eq 2 ] && grep -q "REPO" "$T/err"'
 for bad in 'o/r r' 'o/../r' 'o' 'o//r' 'a/b/c/d' "o/r$(printf '\t')x" "o/r$(printf '\001')"; do
@@ -213,5 +213,154 @@ for skew in 86400 -86400; do
   fx; fresh; pass PATH="$T/skew:$PATH" SKEW=$skew; s1=$(cat "$RD/since"); fx comment; pass PATH="$T/skew:$PATH" SKEW=$skew; pass PATH="$T/skew:$PATH" SKEW=$skew
   check "repo: a local clock $skew s off loses nothing and replays nothing; since comes from GitHub (got $s1)" '[ "$s1" = $BASE ] && [ $nmail -eq 1 ] && [ "$(cat "$RD/since")" = 2026-02-03T09:00:00Z ]'
 done
+
+# --- api 4: MENTIONS_WATCH (account notifications; stub notif-fixtures) and JIRA_DETECT ---
+NF="$K/stubs/notif-fixtures"; MD="$T/state/state-mentions"; SINCE0=2026-12-01T00:00:00Z
+mfx() { rm -rf "$T/nf"; mkdir -p "$T/nf"; for o in "$@"; do cp -R "$NF/$o/." "$T/nf/"; done; }
+mgo() { (cd "$T/cwd" && perl -e 'alarm 20; exec @ARGV' env -u REPO -u PR -u ISSUE -u REPO_WATCH -u JIRA -u MAIL_BOX -u MAIL_ROOT -u MAIL_TO -u JIRA_DETECT -u JIRA_API_SCRIPT \
+    GH="$G" GH_LOG="$T/gh.log" GH_NOTIFICATIONS="$T/nf" MENTIONS_WATCH=1 ONCE=1 ME=me STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err" >"$T/out"); rc=$?
+  ncalls=0; [ -f "$T/gh.log" ] && ncalls=$(wc -l < "$T/gh.log" | tr -d ' '); nl=0; [ -f "$MD/mentions.jsonl" ] && nl=$(wc -l < "$MD/mentions.jsonl" | tr -d ' '); }
+mpass() { rm -f "$T/gh.log" "$T/gh.log.method"; mgo "$@"; }
+mfresh() { fresh; rm -f "$T/gh.log.method"; }
+trl() { jq -r '[.number,.trusted]|join(":")' "$MD/mentions.jsonl" | tr '\n' ' '; }
+nums() { jq -r '.number' "$MD/mentions.jsonl" 2>/dev/null | sort -n | tr '\n' ' '; }
+mkdir -p "$T/skew2"; printf '#!/bin/bash\nif [ "$*" = "+%%s" ]; then perl -e '"'"'print time+$ENV{SKEW},"\\n"'"'"'; else exec /bin/date "$@"; fi\n' > "$T/skew2/date"; chmod +x "$T/skew2/date"
+
+mfx basic; mfresh; mgo MENTIONS_WATCH=2;  check "MENTIONS_WATCH=2 exits 2 with a message" '[ $rc -eq 2 ] && grep -q MENTIONS_WATCH "$T/err" && [ $ncalls -eq 0 ]'
+for v in REPO=o/r PR=1 ISSUE=7 REPO_WATCH=1 JIRA=ABC-1; do
+  mfresh; mgo "$v"; check "MENTIONS_WATCH with ${v%%=*} exits 2 and makes no call" '[ $rc -eq 2 ] && grep -q "MENTIONS_WATCH cannot be combined with ${v%%=*}" "$T/err" && [ $ncalls -eq 0 ]'; done
+for bad in foo 'mention,,assign' 'mention ' "mention
+assign" 'mention,' ',mention' 'Mention' 'mention,foo'; do
+  mfresh; mgo MENTIONS_REASONS="$bad"; check "bad MENTIONS_REASONS rejected: $(printf '%s' "$bad" | tr -c '[:print:]' '?')" '[ $rc -eq 2 ] && grep -q MENTIONS_REASONS "$T/err" && [ $ncalls -eq 0 ]'; done
+for bad in yesterday 2026-12-01 2026-12-01T00:00:00 2026-12-01T00:00:00Z2 "2026-12-01T00:00:00Z
+x" ' 2026-12-01T00:00:00Z' 2026-1-01T00:00:00Z; do
+  mfresh; mgo MENTIONS_SINCE="$bad"; check "bad MENTIONS_SINCE rejected: $(printf '%s' "$bad" | tr -c '[:print:]' '?')" '[ $rc -eq 2 ] && grep -q MENTIONS_SINCE "$T/err" && [ $ncalls -eq 0 ]'; done
+mfx basic; mfresh; mgo MENTIONS_SINCE=$SINCE0
+check "MENTIONS_WATCH needs no MAIL_BOX and creates no mail folder or events file" '[ $rc -eq 0 ] && [ ! -e "$T/box" ] && [ -z "$(find "$T/state" -name wake -o -name tmp -o -name ambient -o -name events.jsonl)" ]'
+mfresh; env -u REPO -u MENTIONS_WATCH GH="$G" ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" bash "$S" 2>"$T/err" >/dev/null; rc=$?
+check "without MENTIONS_WATCH and without REPO the script still stops with 'set REPO=owner/name'" '[ $rc -ne 0 ] && grep -q "set REPO=owner/name" "$T/err" && [ ! -e "$T/state" ]'
+mfresh; env -u REPO -u MENTIONS_WATCH GH="$G" ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" PR=1 bash "$S" 2>"$T/err" >/dev/null; rc=$?
+check "without MENTIONS_WATCH, PR with no REPO is the same refusal" '[ $rc -ne 0 ] && grep -q "set REPO=owner/name" "$T/err"'
+
+# selection
+mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0
+check "mentions: default reasons give six lines (PR and Issue x mention, review_requested, assign); read items count; nothing else (got: $(nums))" '[ $rc -eq 0 ] && [ $nl -eq 6 ] && [ "$(nums)" = "10 11 12 20 21 22 " ]'
+got10=$(jq -r 'select(.number==10)|[.v,.id,.ts,.reason,.kind,.repo,.trusted,.title]|map(tostring)|join("|")' "$MD/mentions.jsonl")
+check "mentions: a PR mention line has v, id <notification id>.<epoch of updated_at>, ts, reason, kind, repo, trusted and title (got $got10)" '[ "$got10" = "1|1001.1796119200|2026-12-01T10:00:00Z|mention|pr|acme/widgets|true|Fix the widget" ]'
+got2=$(jq -r 'select(.number==21 or .number==22)|[.number,.kind,.reason]|join(":")' "$MD/mentions.jsonl" | tr '\n' ' ')
+check "mentions: Issue lines have kind issue and their own reasons (got $got2)" '[ "$got2" = "21:issue:review_requested 22:issue:assign " ]'
+mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0 MENTIONS_REASONS=mention,team_mention
+check "MENTIONS_REASONS=mention,team_mention: mention (PR, Issue) and team_mention only (got: $(nums))" '[ $rc -eq 0 ] && [ "$(nums)" = "10 16 20 " ]'
+
+# hostile
+mfx hostile; mfresh; rm -f /tmp/pwned; mpass MENTIONS_SINCE=$SINCE0
+check "hostile: of sixteen bad shapes only the valid one is recorded (got $nl lines: $(nums))" '[ $rc -eq 0 ] && [ $nl -eq 1 ] && [ "$(nums)" = "50 " ]'
+ht=$(jq -r '.title' "$MD/mentions.jsonl" 2>/dev/null); hc=$(printf '%s' "$ht" | tr -d '[:print:]' | wc -c | tr -d ' ')
+check "hostile: the title is one JSON line of 200 characters with no control character; the quote is kept; nothing ran" '[ ${#ht} -eq 200 ] && [ "$hc" = 0 ] && [ "${ht#He said \"hi\"}" != "$ht" ] && [ ! -e /tmp/pwned ]'
+check "hostile: no unexpected argument reaches gh (only the notification and orgs reads)" '[ $ncalls -ge 2 ] && ! grep -qvE "^api (--paginate (notifications\?participating=true&all=true&since=[0-9TZ:-]+&per_page=50|user/orgs --jq \.\[\]\.login))$" "$T/gh.log"'
+mfx hostile; mfresh; mpass MENTIONS_SINCE=$SINCE0 MENTIONS_REASONS=mention
+check "hostile: a different reason list changes nothing about the rejects" '[ $nl -eq 1 ]'
+
+# trust
+mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0
+check "trust: private, the account's own public repo and an org's public repo are trusted; a foreign public repo is not" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:true 4:false " ]'
+check "trust: orgs file has the epoch first and lowercase logins" '[ "$(sed -n 1p "$MD/orgs")" -gt 1700000000 ] && [ "$(sed -n "2,\$p" "$MD/orgs" | tr "\n" " ")" = "acme other-org " ]'
+mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs
+check "trust: a failing user/orgs call leaves the pass successful; private and the account's own public repos are trusted, other public repos are not" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:false 4:false " ] && [ ! -f "$MD/orgs" ]'
+mfx trust; mfresh; mkdir -p "$MD"; printf '1\nacme\n' > "$MD/orgs"; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs
+check "trust: a failed refresh keeps the old orgs file and uses it (an org's public repo stays trusted; the account itself always is)" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:true 4:false " ] && [ "$(sed -n 2p "$MD/orgs")" = acme ]'
+mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0; c1=$(grep -c "user/orgs" "$T/gh.log"); mpass MENTIONS_SINCE=$SINCE0; c2=$(grep -c "user/orgs" "$T/gh.log")
+check "trust: orgs are fetched once and cached for an hour" '[ "$c1" = 1 ] && [ "$c2" = 0 ]'
+mpass MENTIONS_SINCE=$SINCE0 PATH="$T/skew2:$PATH" SKEW=3700; check "trust: after an hour the orgs are fetched again (clock seam)" '[ $(grep -c "user/orgs" "$T/gh.log") -eq 1 ]'
+
+# baseline
+mfx basic; mfresh; mpass
+check "baseline: no since and no MENTIONS_SINCE records nothing, writes since from the Date header, makes one call" '[ $rc -eq 0 ] && [ $nl -eq 0 ] && [ "$(cat "$MD/since")" = 2026-12-01T14:59:19Z ] && [ $ncalls -eq 1 ] && grep -q "^api -i notifications" "$T/gh.log"'
+mfx basic; mfresh; mpass GH_DATE="Wed, 02 Dec 2026 01:02:03 GMT" PATH="$T/skew2:$PATH" SKEW=86400; mpass GH_DATE="Wed, 02 Dec 2026 01:02:03 GMT"
+check "baseline: since comes from GitHub's Date, not the local clock (a day off), and the next pass records nothing older" '[ "$(cat "$MD/since")" = 2026-12-02T01:02:03Z ] && [ $nl -eq 0 ]'
+mfx basic; mfresh; mpass MENTIONS_SINCE=2026-12-01T10:05:00Z
+check "baseline: MENTIONS_SINCE is the floor: only the 10:05 notification is recorded; the list is asked 60 s earlier" '[ $rc -eq 0 ] && [ "$(nums)" = "22 " ] && grep -q "since=2026-12-01T10:04:00Z" "$T/gh.log"'
+check "baseline: since is the largest updated_at of the response" '[ "$(cat "$MD/since")" = 2026-12-01T10:14:00Z ]'
+mfx basic; mfresh; mkdir -p "$MD"; echo 2026-11-01T00:00:00Z > "$MD/since"; mpass MENTIONS_SINCE=2026-12-01T10:05:00Z
+check "baseline: a since older than MENTIONS_SINCE is raised to it (nothing older recorded, the list asked from it)" '[ "$(nums)" = "22 " ] && grep -q "since=2026-12-01T10:04:00Z" "$T/gh.log" && ! grep -q "since=2026-10" "$T/gh.log"'
+mfx basic; mfresh; mkdir -p "$MD"; echo 2026-12-01T10:12:00Z > "$MD/since"; mpass MENTIONS_SINCE=$SINCE0
+check "baseline: a newer since file wins; the overlap is 60 s" 'grep -q "since=2026-12-01T10:11:00Z" "$T/gh.log"'
+
+# idempotence, overlap, trimming
+mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0; mpass MENTIONS_SINCE=$SINCE0
+check "idempotence: the same pass twice records each mention once; seen has six ids" '[ $nl -eq 6 ] && [ $(wc -l < "$MD/seen" | tr -d " ") -eq 6 ]'
+mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0; echo 2026-11-30T00:00:00Z > "$MD/since"; mpass MENTIONS_SINCE=$SINCE0
+check "idempotence: a replay (since lost, the whole list read again) records nothing twice" '[ $nl -eq 6 ] && [ $(wc -l < "$MD/seen" | tr -d " ") -eq 6 ]'
+mfx pages; mfresh; mpass MENTIONS_SINCE=$SINCE0; mpass MENTIONS_SINCE=$SINCE0
+check "idempotence: a second pass inside the overlap window re-reads seen items and records nothing (since 11:03:30, asked from 11:02:30)" '[ $nl -eq 6 ] && grep -q "since=2026-12-01T11:02:30Z" "$T/gh.log"'
+mfx pages; mfresh; mpass MENTIONS_SINCE=$SINCE0
+check "pagination: three pages are all read with --paginate and recorded (got: $(nums))" '[ $rc -eq 0 ] && [ "$(nums)" = "31 32 33 41 42 43 " ] && grep -q -- "--paginate" "$T/gh.log"'
+mfx basic; mfresh; mkdir -p "$MD"; for i in $(seq 1 1000); do echo '{"v":1,"id":"'$i'.1","ts":"2026-11-01T00:00:00Z","reason":"mention","kind":"pr","repo":"a/b","number":'$i',"trusted":true}'; done > "$MD/mentions.jsonl"
+seq 1 2000 | sed 's/$/.1/' > "$MD/seen"; mpass MENTIONS_SINCE=$SINCE0
+check "trim: over 1000 lines is cut to the last 500, every line valid JSON, the newest kept; seen cut to 2000" '[ $nl -eq 500 ] && jq -e . "$MD/mentions.jsonl" >/dev/null && jq -e "select(.number==22)" "$MD/mentions.jsonl" >/dev/null && [ $(wc -l < "$MD/seen" | tr -d " ") -eq 2000 ] && tail -1 "$MD/seen" | grep -q "^1006\."'
+
+# failure
+mfx basic; mfresh; mkdir -p "$MD"; echo 2026-11-30T00:00:00Z > "$MD/since"; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=notifications
+check "failure: a failing notifications call skips the pass: exit 1, no lines, no seen, status ok false, one stderr line" '[ $rc -eq 1 ] && [ $nl -eq 0 ] && [ ! -e "$MD/seen" ] && grep -q "skipping this pass" "$T/err" && jq -e ".ok==false" "$MD/status.json" >/dev/null'
+mpass MENTIONS_SINCE=$SINCE0; check "failure: the next good pass records the mentions" '[ $rc -eq 0 ] && [ $nl -eq 6 ] && jq -e ".ok" "$MD/status.json" >/dev/null'
+mfx basic; mfresh; mpass GH_FAIL=date; check "failure: a failing first-pass Date call: exit 1, no since file, status ok false" '[ $rc -eq 1 ] && [ ! -e "$MD/since" ] && jq -e ".ok==false" "$MD/status.json" >/dev/null'
+mpass; check "failure: the next first pass works" '[ $rc -eq 0 ] && [ -f "$MD/since" ]'
+mfx basic; mfresh; mpass; before=$(cat "$MD/since" 2>/dev/null); mpass MENTIONS_SINCE=$SINCE0 GH_NOTIF_BAD=1
+check "failure: malformed JSON skips the pass with no state change" '[ -n "$before" ] && [ $rc -eq 1 ] && [ $ncalls -ge 1 ] && [ $nl -eq 0 ] && [ ! -e "$MD/seen" ] && [ "$(cat "$MD/since")" = "$before" ]'
+mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=notifications GH_HTTP=403; check "failure: a 403 names the scope" 'grep -q "notifications or repo scope" "$T/err"'
+mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=notifications GH_HTTP=404; check "failure: a 404 names the scope" 'grep -q "notifications or repo scope" "$T/err"'
+
+# read-only and files
+macc() { cat "$T/gh.log.method" >> "$T/methods"; }
+mfx basic; mfresh; : > "$T/methods"; mpass; macc; mpass MENTIONS_SINCE=$SINCE0; macc; mpass; macc; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs; macc
+mfx trust; mpass MENTIONS_SINCE=$SINCE0; macc
+check "read-only: every gh call is a GET without -f, -F, --method, -X or --input (got $(wc -l < "$T/methods" | tr -d " ") calls)" '[ $(wc -l < "$T/methods" | tr -d " ") -ge 6 ] && ! grep -qvE "^GET api " "$T/methods" && ! grep -qE " (-f|-F|--field|--raw-field|--method|-X|--input) " "$T/methods"'
+mfx basic; mfresh; mpass; mpass MENTIONS_SINCE=$SINCE0; mpass MENTIONS_SINCE=$SINCE0
+check "files: watch.json kind mentions with no repo and no number; status.json item; no events.jsonl" 'jq -e ".kind==\"mentions\" and (has(\"repo\")|not) and (has(\"number\")|not) and .pid>1 and .delivery==\"wake\"" "$MD/watch.json" >/dev/null && jq -e ".ok and .item.title==\"Mentions\" and .item.url==\"https://github.com/notifications\"" "$MD/status.json" >/dev/null && [ ! -e "$MD/events.jsonl" ]'
+mfx basic; mfresh; mpass; c1=$ncalls; mpass; c2=$ncalls; mpass; c3=$ncalls
+check "calls: first pass 1, the pass that fetches the orgs 2, a quiet pass 1 (got $c1 $c2 $c3)" '[ "$c1" = 1 ] && [ "$c2" = 2 ] && [ "$c3" = 1 ]'
+mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0 STATE_DIR="$T/state2"; check "STATE_DIR is honoured: state-mentions under it" '[ -f "$T/state2/state-mentions/mentions.jsonl" ] && rm -rf "$T/state2"'
+
+# --- JIRA_DETECT (PR mode) ---
+SD="$T/state/state-o_r-1"; OLDARGS='pr view 1 --repo o/r --json state,headRefOid,mergeable,reviewDecision,statusCheckRollup,url,mergeStateStatus,title,isDraft'
+jgo() { go PR=1 OBSERVE=1 JIRA_DETECT=1 JIRA_API_SCRIPT="$J" "$@"; }
+confirms() { grep -c 'fields=summary$' "$T/jira.log" 2>/dev/null; }
+fresh; jgo GH_PR_TITLE='ARS-1: do it' JIRA_KEYS=ARS-1
+check "detect: a key in the title is confirmed with one Jira call, recorded in jira-detected and status.json item.jiraDetected" '[ $rc -eq 0 ] && [ "$(cat "$SD/jira-detected")" = ARS-1 ] && jq -e ".item.jiraDetected==\"ARS-1\"" "$SD/status.json" >/dev/null && grep -qx "get /rest/api/3/issue/ARS-1?fields=summary" "$T/jira.log"'
+check "detect: the detected key is used as JIRA in the same pass (its title is read)" 'jq -e ".item.jiraTitle==\"Fix the thing\"" "$SD/status.json" >/dev/null'
+check "detect: a key found late is baselined silently (no mail from existing Jira comments); the jira file exists" '! grep -rq "new Jira comment" "$T/box/wake" && [ -f "$SD/jira" ]'
+fresh; jgo GH_PR_TITLE='ABC-1 title' GH_PR_BRANCH='feat/DEF-2-x' GH_PR_BODY='see GHI-3' JIRA_KEYS=ABC-1,DEF-2,GHI-3
+check "detect: with a confirmed key in each of title, branch and body, the title wins" '[ "$(cat "$SD/jira-detected")" = ABC-1 ]'
+fresh; jgo GH_PR_TITLE='no key here' GH_PR_BRANCH='feat/DEF-2-x' GH_PR_BODY='see GHI-3' JIRA_KEYS=DEF-2,GHI-3
+check "detect: with no key in the title, the branch wins over the body" '[ "$(cat "$SD/jira-detected")" = DEF-2 ]'
+fresh; jgo GH_PR_TITLE='no key here' GH_PR_BRANCH='plain' GH_PR_BODY='see GHI-3 and ABC-9' JIRA_KEYS=ABC-9
+check "detect: a body candidate Jira refuses is skipped and the next confirmed one wins" '[ "$(cat "$SD/jira-detected")" = ABC-9 ]'
+fresh; jgo GH_PR_TITLE='ABC-1 first' GH_PR_BRANCH='feat/DEF-2' JIRA_KEYS=DEF-2
+check "detect: a refused title candidate is asked first, then the branch's confirmed key wins" '[ "$(cat "$SD/jira-detected")" = DEF-2 ] && [ "$(grep fields=summary "$T/jira.log" | head -1)" = "get /rest/api/3/issue/ABC-1?fields=summary" ]'
+fresh; jgo GH_PR_TITLE='Bump UTF-8 and SHA-256 per ISO-8601' JIRA_KEYS=ARS-1
+check "detect: UTF-8, SHA-256 and ISO-8601 are asked, refused by Jira, and nothing is detected" '[ $rc -eq 0 ] && [ "$(confirms)" = 3 ] && [ ! -e "$SD/jira-detected" ] && ! jq -e ".item|has(\"jiraDetected\")" "$SD/status.json" >/dev/null && jq -e ".ok" "$SD/status.json" >/dev/null'
+fresh; jgo GH_PR_TITLE='AA-1 BB-2 CC-3 DD-4 EE-5' JIRA_KEYS=ZZ-9; c1=$(confirms); jgo GH_PR_TITLE='AA-1 BB-2 CC-3 DD-4 EE-5' JIRA_KEYS=ZZ-9; c2=$(confirms); jgo GH_PR_TITLE='AA-1 BB-2 CC-3 DD-4 EE-5' JIRA_KEYS=ZZ-9; c3=$(confirms)
+check "detect: at most 3 candidates are asked per pass and an asked candidate is not asked again within the hour (got $c1 $c2 $c3)" '[ "$c1" = 3 ] && [ "$c2" = 5 ] && [ "$c3" = 5 ] && [ "$(grep fields=summary "$T/jira.log" | sort | uniq -d | wc -l | tr -d " ")" = 0 ]'
+jgo GH_PR_TITLE='AA-1 BB-2 CC-3 DD-4 EE-5' JIRA_KEYS=ZZ-9 PATH="$T/skew2:$PATH" SKEW=3700
+check "detect: a refused candidate is asked again after an hour (clock seam), still at most 3 (got $(confirms))" '[ "$(confirms)" = 8 ]'
+fresh; jgo GH_PR_TITLE='ARS-1 x' JIRA_FAIL=1
+check "detect: a failing Jira script never fails the pass, finds nothing and records no key" '[ "$(confirms)" = 1 ] && [ $rc -eq 0 ] && [ ! -e "$SD/jira-detected" ] && jq -e ".ok and (.item|has(\"jiraDetected\")|not)" "$SD/status.json" >/dev/null'
+jgo GH_PR_TITLE='ARS-1 x' JIRA_KEYS=ARS-1; check "detect: a failed candidate is not asked again within the hour" '[ "$(confirms)" = 1 ] && [ ! -e "$SD/jira-detected" ]'
+jgo GH_PR_TITLE='ARS-1 x' JIRA_KEYS=ARS-1 PATH="$T/skew2:$PATH" SKEW=3700; check "detect: the retry after an hour confirms and records the key" '[ "$(cat "$SD/jira-detected")" = ARS-1 ]'
+fresh; jgo GH_PR_TITLE='ARS-1 x' JIRA_KEYS=ARS-1; rm -f "$T/jira.log"; jgo GH_PR_TITLE='ARS-1 x other BRS-2' JIRA_KEYS=ARS-1,BRS-2
+check "detect: a second run starts with the stored key: no confirmation call, the ticket is polled" '[ "$(confirms)" = 0 ] && grep -q "issue/ARS-1/comment" "$T/jira.log" && ! grep -q BRS-2 "$T/jira.log" && jq -e ".item.jiraDetected==\"ARS-1\"" "$SD/status.json" >/dev/null'
+fresh; jgo JIRA=ABC-1 GH_PR_TITLE='XYZ-9 other' JIRA_KEYS=XYZ-9,ABC-1
+check "detect: with JIRA set detection is off, no confirmation and no jiraDetected" '[ "$(confirms)" = 0 ] && [ ! -e "$SD/jira-detected" ] && ! jq -e ".item|has(\"jiraDetected\")" "$SD/status.json" >/dev/null'
+fresh; mkdir -p "$SD"; echo ARS-1 > "$SD/jira-detected"; go PR=1 OBSERVE=1 JIRA_API_SCRIPT="$J" GH_PR_TITLE='ARS-1 x' JIRA_KEYS=ARS-1
+check "detect: with JIRA_DETECT unset a leftover jira-detected file is not used: no Jira call, no Jira mail, no jiraDetected" '[ $rc -eq 0 ] && [ ! -s "$T/jira.log" ] && ! grep -rq "Jira" "$T/box/wake" && ! jq -e ".item|has(\"jiraDetected\")" "$SD/status.json" >/dev/null && [ ! -e "$SD/jira" ]'
+fresh; go PR=1 OBSERVE=1 GH_LOG="$T/gh.log"; a1=$(grep '^pr view' "$T/gh.log"); n1=$ncalls; fresh; jgo GH_PR_TITLE='x'; a2=$(grep '^pr view' "$T/gh.log")
+check "detect: with JIRA_DETECT unset the pr view arguments are exactly the old ones; set, body,headRefName are added to the same call, call count unchanged" '[ "$a1" = "$OLDARGS" ] && [ "$a2" = "$OLDARGS,body,headRefName" ] && [ $ncalls -eq $n1 ]'
+fresh; go PR=1 OBSERVE=1 JIRA_DETECT=1 GH_PR_TITLE='ARS-1 x'; check "detect: no JIRA_API_SCRIPT means nothing is detected and no error" '[ $rc -eq 0 ] && [ ! -e "$SD/jira-detected" ] && [ ! -s "$T/err" ]'
+fresh; go PR=1 JIRA_DETECT=2; check "JIRA_DETECT=2 exits 2 with a message" '[ $rc -eq 2 ] && grep -q JIRA_DETECT "$T/err"'
+rm -f /tmp/pwned
+fresh; jgo GH_PR_TITLE="$(printf 'line1\n"q" $(touch /tmp/pwned) `id` lower-1 ars-6 ARS-5 x;y')" GH_PR_BODY='$(touch /tmp/pwned); BAD_1-2 A-1 TOOLONGKEYXX-1 ARS-0 ARS-01' JIRA_KEYS=ARS-5
+check "detect: a hostile title only ever reaches the Jira script as the validated key (every logged call is a fixed path)" '[ "$(cat "$SD/jira-detected")" = ARS-5 ] && ! grep -qvE "^get /rest/api/3/issue/[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,6}(\?fields=summary|/comment\?orderBy=created&maxResults=100|\?fields=status,summary)$" "$T/jira.log" && [ ! -e /tmp/pwned ]'
+fresh; go ISSUE=7 JIRA_DETECT=1 JIRA_API_SCRIPT="$J" GH_PR_TITLE='ARS-1'; check "detect: issue mode ignores JIRA_DETECT" '[ $rc -eq 0 ] && [ ! -s "$T/jira.log" ] && [ ! -e "$ID/jira-detected" ]'
+fx; fresh; pass JIRA_DETECT=1 JIRA_API_SCRIPT="$J"; check "detect: repo mode ignores JIRA_DETECT" '[ $rc -eq 0 ] && [ ! -s "$T/jira.log" ]'
 
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

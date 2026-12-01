@@ -6,7 +6,17 @@
 # one file per page, all pages only with --paginate), issue-comments.json, pulls-comments.json, pull-<n>.json, reviews-<n>.json.
 # The list calls honour state= and since= (updated_at) and sort by updated_at, like GitHub. GH_FAIL: comma list of
 # issues, icomments, pcomments, pull, reviews to fail; GH_404: comma list like pull8,reviews8 (a 404 for that PR number); GH_DATE: the Date header of `api -i`.
+# Mentions mode: GH_NOTIFICATIONS is a directory with notifications.json (or notifications.1.json, .2 ...: one file per page, all pages
+# only with --paginate) and orgs.json (user/orgs; absent means []). `notifications` honours since= (updated_at) and all=true (else unread only);
+# `api -i notifications` answers a Date header (GH_DATE). GH_FAIL may also list notifications, date, orgs; GH_NOTIF_BAD=1 answers text, not JSON; GH_HTTP=403 adds "(HTTP 403)" to a simulated failure.
+# GH_PR_TITLE, GH_PR_BODY, GH_PR_BRANCH: the PR title, body and head branch of `pr view` (body and headRefName only when the call asks for them).
+# Every call is also appended to $GH_LOG.method as "<METHOD> <arguments>"; the method is GET unless --method, -X, -f, -F or --input says otherwise.
 [ -n "${GH_LOG:-}" ] && echo "$*" >> "$GH_LOG"
+if [ -n "${GH_LOG:-}" ]; then
+  m=GET; prevm=""
+  for a in "$@"; do case "$a" in -f|-F|--field|--raw-field|--input) m=POST;; esac; case "$prevm" in --method|-X) m=$a;; esac; prevm=$a; done
+  echo "$m $*" >> "$GH_LOG.method"
+fi
 args="$*"; jqf=""; prev=""; for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; prev=$a; done
 out() { if [ -n "$jqf" ]; then printf '%s' "$1" | jq -r "$jqf"; else printf '%s' "$1"; fi; }
 plan() { # -> sets $o to the outcome for this view call
@@ -33,6 +43,21 @@ repo_fixture() { # sets rc 0 when the call was a repo-mode call and has been ans
   esac
 }
 [ -n "${GH_FIXTURES:-}" ] && case "$args" in "api user"*) ;; *repos/*|"api -i "*) repo_fixture && exit 0;; esac
+notif() { # returns 0 when the call was a notifications or user/orgs call and has been answered
+  local fx=$GH_NOTIFICATIONS f
+  q() { sed -n "s/.*[?&]$1=\([^& ]*\).*/\1/p" <<<"$args"; }
+  failing() { case ",${GH_FAIL:-}," in *",$1,"*) echo "stub gh: simulated failure ($1)${GH_HTTP:+ (HTTP $GH_HTTP)}" >&2; exit 1;; esac; }
+  filt() { jq -c --arg all "$(q all)" --arg since "$(q since)" 'map(select($all=="true" or .unread==true)|select($since=="" or .updated_at>=$since))' "$1"; }
+  case "$args" in
+    *user/orgs*) failing orgs; if [ -f "$fx/orgs.json" ]; then out "$(cat "$fx/orgs.json")"; else out '[]'; fi;;
+    "api -i "*notifications*) failing date; printf 'HTTP/2.0 200 OK\nDate: %s\n\n[]\n' "${GH_DATE:-Tue, 01 Dec 2026 14:59:19 GMT}";;
+    *notifications*) failing notifications; [ -n "${GH_NOTIF_BAD:-}" ] && { echo "this is not json"; return 0; }
+      if [ -f "$fx/notifications.1.json" ]; then for f in "$fx"/notifications.[0-9].json; do filt "$f"; case "$args" in *--paginate*) ;; *) break;; esac; done
+      else filt "$fx/notifications.json"; fi;;
+    *) return 1;;
+  esac
+}
+[ -n "${GH_NOTIFICATIONS:-}" ] && case "$args" in *notifications*|*user/orgs*) notif && exit 0;; esac
 comments='[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"question?"}]'
 case "$args" in
   "api user"*|"api --hostname "*" user"*) echo me;;
@@ -46,6 +71,10 @@ case "$args" in
   "pr view"*)
     plan; [ "$o" = f ] && { echo "stub gh: simulated failure" >&2; exit 1; }
     st=OPEN; [ "$o" = c ] && st=CLOSED; [ "$o" = m ] && st=MERGED
-    out '{"state":"'$st'","headRefOid":"abcdef1234567","mergeable":"MERGEABLE","reviewDecision":null,"statusCheckRollup":'"${GH_CHECKS:-[]}"',"url":"https://x/pull/1","mergeStateStatus":"CLEAN","title":"A PR","isDraft":true}';;
+    if [ -n "${GH_PR_TITLE+x}${GH_PR_BODY:-}${GH_PR_BRANCH:-}" ]; then
+      out "$(jq -nc --arg t "${GH_PR_TITLE-A PR}" --arg b "${GH_PR_BODY:-}" --arg h "${GH_PR_BRANCH:-}" --arg st "$st" --arg want "$args" '{state:$st,headRefOid:"abcdef1234567",mergeable:"MERGEABLE",reviewDecision:null,statusCheckRollup:[],url:"https://x/pull/1",mergeStateStatus:"CLEAN",title:$t,isDraft:true}+(if ($want|test("body")) then {body:$b} else {} end)+(if ($want|test("headRefName")) then {headRefName:$h} else {} end)')"
+    else
+    out '{"state":"'$st'","headRefOid":"abcdef1234567","mergeable":"MERGEABLE","reviewDecision":null,"statusCheckRollup":'"${GH_CHECKS:-[]}"',"url":"https://x/pull/1","mergeStateStatus":"CLEAN","title":"A PR","isDraft":true}'
+    fi;;
   *) echo "stub gh: unhandled $args" >&2; exit 1;;
 esac

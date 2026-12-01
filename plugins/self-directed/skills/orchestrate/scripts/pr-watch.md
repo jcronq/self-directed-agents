@@ -1,4 +1,4 @@
-# pr-watch: PR, issue and whole-repo watcher that wakes the agent
+# pr-watch: PR, issue, whole-repo and mentions watcher that wakes the agent
 
 Polls one PR, one issue (and optionally its Jira ticket) or a whole repository, and writes one wake mail per change, so the agent that owns the PR
 hears about every review, comment and check instead of discovering them days later (manual §8).
@@ -12,7 +12,7 @@ Issue mode (`ISSUE=<n>`, see "Modes") mails on a changed label or assignee set a
 
 Repo mode (`REPO_WATCH=1`, see "Modes") watches every issue and PR of one repository with a single process: the first pass records what is open and mails nothing, later passes mail what changed (new items, comments, reviews, a new head commit, closed, merged, reopened). Subjects carry the item number and the event, never the title.
 
-The script carries the line `# pr-watch-api: 3` in its first 20 lines, so a tool can tell this version (modes, `WATCH_ROLE` and state files below) from an older one. Marker 3 added `WATCH_ROLE` and repo mode; marker 2 added issue mode and the state files.
+The script carries the line `# pr-watch-api: 4` in its first 20 lines, so a tool can tell this version (modes, `WATCH_ROLE` and state files below) from an older one. Marker 4 added mentions mode (`MENTIONS_WATCH`) and Jira detection (`JIRA_DETECT`); marker 3 added `WATCH_ROLE` and repo mode; marker 2 added issue mode and the state files.
 
 ```bash
 MAIL_BOX=~/agent-mail/me REPO=owner/name ISSUE=45 pr-watch.sh   # watch an issue
@@ -47,6 +47,10 @@ A failed `gh` or `jq` call skips the whole pass: nothing is mailed, no state is 
 | `GH` | `gh` | The gh binary; point it at a stub to simulate failures (`tests/pr-watch.test.sh`) |
 | `STATE_DIR` | `~/.pr-watch` | An absolute path when set. State goes in `$STATE_DIR/state-<repo>-<pr>/` for a PR, `state-<repo>-issue-<n>/` for an issue and `state-<repo>-repo/` for a whole repo (`/` in the repo becomes `_`; leading zeros of the number are dropped) |
 | `JIRA`, `JIRA_ME`, `JIRA_API_SCRIPT` | unset | Optional Jira part, see below; `JIRA` must be a key like `ABC-123` |
+| `JIRA_DETECT` | unset | `1`: PR mode with no `JIRA` and a `JIRA_API_SCRIPT`: find the ticket key in the PR, see "Jira detection"; any other value exits 2; ignored in issue, repo and mentions mode |
+| `MENTIONS_WATCH` | unset | `1`: mentions mode, see "Mentions mode"; any other value exits 2; with `REPO`, `PR`, `ISSUE`, `REPO_WATCH` or `JIRA` it exits 2 ("MENTIONS_WATCH cannot be combined with ..."). No `MAIL_BOX` is needed |
+| `MENTIONS_REASONS` | `mention,review_requested,assign` | Mentions mode: comma list of the notification reasons to record, from `mention`, `review_requested`, `assign`, `team_mention`; anything else (unknown, empty item, space, newline) exits 2 |
+| `MENTIONS_SINCE` | unset | Mentions mode: an ISO time `YYYY-MM-DDTHH:MM:SSZ` (else exit 2); nothing older is recorded and the first pass starts there |
 | `JIRA_META_EVERY` | `600` | Seconds between reads of the Jira ticket status and title; cached in the state folder, and only read when the state files are on |
 
 Input is checked before anything runs; a bad value exits 2 with a message. Exactly what is checked:
@@ -68,6 +72,7 @@ Input is checked before anything runs; a bad value exits 2 with a message. Exact
 - **PR** (`PR=<n>`): mails as described at the top.
 - **Issue** (`ISSUE=<n>`): subjects `Issue <n>: ...`, header `kind: issue-update`; mails on a changed label set, a changed assignee set, new comments by anyone but `ME`, the first-pass unanswered comments, and a closed issue (subject "Issue N is CLOSED", once, then exit 0).
 - **Repo** (`REPO_WATCH=1`, no `PR`, no `ISSUE`): header `kind: repo-update`; never ends by itself (no `ended` in `status.json`). See "Repo mode".
+- **Mentions** (`MENTIONS_WATCH=1`, no `REPO`, `PR`, `ISSUE`, `REPO_WATCH` or `JIRA`): records the account's mentions, review requests and assignments; sends no mail. See "Mentions mode".
 - **Jira** is not a mode of its own: `JIRA` attaches a ticket to a PR or issue watch.
 
 ## What the role is for
@@ -88,12 +93,46 @@ One process watches every issue and PR of the repo; it never starts a watcher pe
 
 A quiet pass costs 3 calls (the three lists, one call each, one more per 100 results), or 5 when the most recent change was to a PR, because the 60 s overlap keeps re-reading that PR (its pull and its reviews). Each changed PR costs two more calls, at most `2 x REPO_MAX_ITEMS` extra: 23 per pass in the worst case with the defaults. The first pass costs `ceil(open items / 100)`.
 
+## Mentions mode
+
+`MENTIONS_WATCH=1` watches the notifications of the account `gh` is logged in as (`ME`), not a repository. It sends **no mail**, needs no `MAIL_BOX` and creates no mailbox folder; it only appends what it sees to `state-mentions/mentions.jsonl` (under `STATE_DIR`, default `~/.pr-watch`), for another program to read. It never ends by itself, never marks a notification read and never writes to GitHub: every call is a GET, a test fails on any other method.
+
+- **First pass** (no `since` file): with `MENTIONS_SINCE` the pass goes on as below from that time; otherwise one call (`notifications?participating=true&per_page=1`, with headers) sets `since` to GitHub's `Date` header (never the local clock) and nothing is recorded. There is no backfill.
+- **A pass**: refreshes the account's organizations when `orgs` is missing or an hour old (`user/orgs`), then reads `notifications?participating=true&all=true&since=<since minus 60 s>&per_page=50` with `--paginate`. `all=true` is needed because a mention already read in the web UI is missing from the default (unread) list. `participating=true` also returns `author`, `comment` and `state_change` items, so the script keeps only `MENTIONS_REASONS`, only subjects of type `PullRequest` or `Issue`, and only those whose `updated_at` is not older than `MENTIONS_SINCE`.
+- **Validation**: `subject.url` must be exactly `https://api.github.com/repos/<owner>/<name>/pulls/<n>` (a `PullRequest`) or `.../issues/<n>` (an `Issue`), with a valid owner and name and `n` from 1 to 9999999; `repository.full_name` must equal that owner and name (case-insensitive); `id` is 1 to 20 digits and `updated_at` an ISO time. Anything else is skipped silently. Every value is passed to `jq` with `--arg`, never put in a command line.
+- **State written only after a full pass**: lines, then `seen`, then `since` (the largest valid `updated_at` of the response, raised to `MENTIONS_SINCE` when that is later; a far-future `updated_at` would move it ahead with no bound, T147). Any failed call or `jq` error skips the pass: no mention state (`mentions.jsonl`, `seen`, `since`) is written, though the hourly `user/orgs` refresh may already have updated `orgs`; one stderr line, `status.json` says `ok: false`. A 403 or 404 adds "the token needs the notifications or repo scope".
+- **Trust**: a mention is `trusted` when its repository is private, or its owner is the account or one of the account's organizations. The account's own public repositories are always trusted; if the organizations were never fetched, other public repositories are untrusted (fails closed; T145, resolved); a failed refresh keeps the old list. `GET /user/orgs` needs the `read:org` scope: a token without it makes the call fail or come back short, and the public repositories of the organizations then count as untrusted. A token with only the `repo` scope was **not checked** (none was at hand, T146); a `repo`-only token is not expected to list organizations.
+
+### `mentions.jsonl`
+
+One compact JSON object per line, appended per pass. When the file passes 1000 lines it is rewritten (temporary file, then rename) to its last 500.
+
+| Field | Rule |
+|---|---|
+| `v` | `1` |
+| `id` | `<notification id>.<epoch seconds of updated_at>`; the notification id is 1 to 20 digits. Also the key of `seen` |
+| `ts` | the notification's `updated_at`, `YYYY-MM-DDTHH:MM:SSZ` |
+| `reason` | one of the allowed `MENTIONS_REASONS` |
+| `kind` | `pr` or `issue` |
+| `repo` | `owner/name`, from the validated `subject.url` |
+| `number` | 1 to 9999999, from the URL |
+| `trusted` | `true` or `false`, as above |
+| `title` | optional; `subject.title` with every control character replaced by a space, cut to 200 characters; **untrusted text** |
+
+The reason is one value per thread and GitHub may replace it with a later event, so a mention can be shadowed between two polls and missed (T133). Notifications of organizations with SAML single sign-on are left out until the token is authorized for them (`X-Github-Sso: partial-results`); the script cannot see that header in a normal call, so it does not report it (T134).
+
+### Calls per pass
+
+One call on a quiet account (one more per 50 results), plus one an hour for the organizations. The first pass without `MENTIONS_SINCE` costs one call. Each call counts against the `core` limit of 5000 an hour; the polling interval is yours (`INTERVAL`, an app that supervises it should keep it at 60 s or more, GitHub's `X-Poll-Interval`).
+
+State files in `state-mentions/`: `since`, `seen` (one line `<id>.<epoch>` per recorded mention; the last 2000), `orgs` (first line the epoch of the fetch, then the organization logins in lower case), `mentions.jsonl`, `watch.json` (`kind: mentions`, no `repo`, no `number`, no `mailBox`) and `status.json` (`item` is `{title: "Mentions", url: "https://github.com/notifications"}`). There is no `events.jsonl`.
+
 ## State files
 
 Written next to the other state files when observation is on (see `OBSERVE`). `watch.json` and `status.json` are written to a temporary file and renamed; `events.jsonl` is appended one line at a time. A failure to write any of them never fails a pass.
 
-- `watch.json`, once at start: `v`, `kind` (`pr`, `issue` or `repo`), `repo`, `number` (absent for `repo`), `mailBox`, `delivery`, `intervalSec`, `pid`, `startedAt` (UTC ISO time of the process start, read from `ps`); `jira`, `about`, `role` and `watchId` only when set.
-- `status.json`, after every pass, also a failed one: `v`, `ts`, `ok`, `error` (when not ok), `consecutiveFailures`, `intervalSec`, `ended` (`closed` or `merged`, set when the item closed), `exitCode` (added by an `EXIT` trap), `item` (title, url, state, draft, labels, commentCount, review, checks, mergeState, jiraStatus, jiraTitle; PR and issue fill what they fetched; `commentCount` is the comments by others for a PR and all comments for an issue). A failed pass keeps the item of the last good pass. In repo mode `item` is `{title: "owner/name", url: <the repo URL>}`, on the repo's host (the Enterprise host for `HOST/OWNER/REPO`); the item links and the summary mail use that host too.
+- `watch.json`, once at start: `v`, `kind` (`pr`, `issue`, `repo` or `mentions`), `repo`, `number` (absent for `repo` and `mentions`), `mailBox` (`repo` and `mailBox` are absent for `mentions`), `delivery`, `intervalSec`, `pid`, `startedAt` (UTC ISO time of the process start, read from `ps`); `jira`, `about`, `role` and `watchId` only when set.
+- `status.json`, after every pass, also a failed one: `v`, `ts`, `ok`, `error` (when not ok), `consecutiveFailures`, `intervalSec`, `ended` (`closed` or `merged`, set when the item closed), `exitCode` (added by an `EXIT` trap), `item` (title, url, state, draft, labels, commentCount, review, checks, mergeState, jiraStatus, jiraTitle, jiraDetected; PR and issue fill what they fetched; `commentCount` is the comments by others for a PR and all comments for an issue). A failed pass keeps the item of the last good pass. In repo mode `item` is `{title: "owner/name", url: <the repo URL>}`, on the repo's host (the Enterprise host for `HOST/OWNER/REPO`); the item links and the summary mail use that host too.
 - `events.jsonl`: one line `{ts, subject, kind, mail}` per mail sent, `mail` being the file name without `.md`.
 - Repo mode only, in `state-<repo>-repo/`: `since` (ISO time of GitHub's last seen change; absent means first pass), `base` (the same value on the first pass; an item or comment created after it is new), `items` (one line per item seen: `<pr|issue> <number> <OPEN|CLOSED|MERGED> <head7 or ->`; all open items and the 500 most recently changed closed ones), `seen` (one line `<issue|inline|review> <id>` per comment or review already mailed; the last 5000), `pending` (PR numbers that were over `REPO_MAX_ITEMS`).
 
@@ -110,7 +149,19 @@ Example (the owner's setup, not a default): `MAIL_ROOT=$HOME/agent-mail MAIL_TO=
 
 Set `JIRA=KEY-123`, `JIRA_ME="Your Display Name"` (your own comments are ignored) and `JIRA_API_SCRIPT=/path/api.py`
 (a script that answers `python3 api.py get <rest path>` with the Jira REST JSON). When `JIRA` or `JIRA_API_SCRIPT`
-is unset, the Jira part is skipped. The first pass records existing Jira comments as the baseline. A failing Jira call skips the pass like a failing `gh` call. With the state files on, the ticket status and title are read at most every `JIRA_META_EVERY` seconds and shown in `status.json`.
+is unset, the Jira part is skipped (see "Jira detection" for finding the key from the PR). The first pass records existing Jira comments as the baseline. A failing Jira call skips the pass like a failing `gh` call. With the state files on, the ticket status and title are read at most every `JIRA_META_EVERY` seconds and shown in `status.json`.
+
+## Jira detection
+
+`JIRA_DETECT=1` (PR mode only, `JIRA` unset, `JIRA_API_SCRIPT` set; without a script nothing is detected and nothing fails) looks for the ticket key in the PR itself. The `gh pr view --json` field list of the same call gains `body,headRefName` whenever `JIRA_DETECT=1` in PR mode, even if `JIRA` is set or there is no script (harmless extra fields; with `JIRA_DETECT` unset the call is exactly as before; the call count does not change).
+
+- **Candidates**: whole-word matches of `[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,6}` in the title, then the branch, then the body, in order of first occurrence, without duplicates. The text only reaches a command line as a matched, validated key, as one argument inside the fixed path `/rest/api/3/issue/<KEY>?fields=summary`.
+- **Confirmation**: a candidate counts only after `JIRA_API_SCRIPT get` succeeds for it and returns a `fields` object, which rejects `UTF-8`, `SHA-256` and `ISO-8601`. At most 3 candidates are asked per pass. The first confirmed key in the order above wins.
+- **Cache** `jira-detect`: a candidate Jira refused is written as `<KEY> no <epoch>` and asked again after an hour (the script does not tell "no such ticket" from "Jira is down", T175). A failing Jira script never fails the pass and finds nothing; it leaves only these `no` lines, never a key (the cache file is never trimmed, T148).
+- **Result**: the key is written to `jira-detected` and to `status.json` as `item.jiraDetected` (never when `JIRA` was given), and is used as `JIRA` from that pass on and from the start of later runs. A key found late is baselined silently like any first Jira pass: existing Jira comments are not mailed. Detection stops once a key is confirmed (T174).
+- **Jira calls**: at most 3 per pass, new candidates and hourly retries together; none after a key is confirmed.
+- **`jira-detected` is read only with `JIRA_DETECT=1`**: with it unset a leftover file is ignored (no Jira call, no Jira mail, no `item.jiraDetected`), so a key the owner cleared never comes back.
+- A PR author can name any Jira key in the PR text; the key is then polled with your Jira credential (T176).
 
 ## Dry run
 
