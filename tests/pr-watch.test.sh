@@ -187,6 +187,13 @@ for failing in issues icomments pcomments pull reviews; do
   check "repo: failing $failing call: exit 1, no mail, state unchanged, failed status.json" '[ $rc -eq 1 ] && [ $nmail -eq 0 ] && [ "$(snap)" = "$before" ] && jq -e ".ok==false and .consecutiveFailures==1 and (.error|length>0)" "$RD/status.json" >/dev/null && grep -q "skipping this pass" "$T/err"'
 done
 fx; fresh; pass; fx new inline review; pass GH_FAIL=icomments; pass; check "repo: after a failed pass the same changes are mailed on the next good pass" '[ $nmail -eq 2 ] && [ $(nsub "#2: new comment") -eq 1 ] && [ $(nsub "#2: new review") -eq 1 ]'
+for gone in pull8 reviews8; do
+  fx; fresh; pass; fx twoprs; pass REPO_MAX_ITEMS=2
+  printf '[{"id":150,"issue_url":"https://api.github.com/repos/o/r/issues/1","user":{"login":"Rev"},"created_at":"2026-02-03T12:00:00Z","updated_at":"2026-02-03T12:00:00Z","body":"after the 404"}]\n' > "$T/fx/issue-comments.json"
+  pass GH_404=$gone
+  check "repo: a 404 on $gone drops the PR from pending, the pass succeeds and other items are mailed (T107)" '[ $rc -eq 0 ] && [ ! -s "$RD/pending" ] && [ $nmail -eq 2 ] && [ $(nsub "#1: new comment") -eq 1 ] && jq -e ".ok" "$RD/status.json" >/dev/null'
+done
+fx; fresh; pass; fx twoprs; pass REPO_MAX_ITEMS=2; pass GH_FAIL=pull; check "repo: a non-404 failure on a pending PR still fails the pass and keeps it pending" '[ $rc -eq 1 ] && [ "$(cat "$RD/pending")" = 8 ]'
 fx; fresh; pass PR=1;      check "repo: PR with REPO_WATCH exits 2" '[ $rc -eq 2 ] && grep -q "only one" "$T/err" && [ $ncalls -eq 0 ]'
 fx; fresh; pass ISSUE=7;   check "repo: ISSUE with REPO_WATCH exits 2" '[ $rc -eq 2 ] && grep -q "only one" "$T/err"'
 fx; fresh; pass JIRA=ABC-1; check "repo: JIRA with REPO_WATCH exits 2" '[ $rc -eq 2 ] && grep -q "JIRA" "$T/err"'

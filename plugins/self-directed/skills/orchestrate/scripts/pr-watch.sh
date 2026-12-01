@@ -370,9 +370,9 @@ repo_later() { # a later pass: what changed since the last one
     [ -n "$n" ] || continue
     if [ "$i" -ge "$REPO_MAX_ITEMS" ]; then echo "$n" >> "$W/pending"; continue; fi
     i=$((i+1))
-    det=$(gha "repos/$OR/pulls/$n") || { rm -rf "$W"; fail "gh api pull $n"; return 1; }
+    det=$(gha "repos/$OR/pulls/$n" 2>"$W/err") || { grep -q 'HTTP 404' "$W/err" && continue; cat "$W/err" >&2; rm -rf "$W"; fail "gh api pull $n"; return 1; }
+    rv=$(gha --paginate "repos/$OR/pulls/$n/reviews" 2>"$W/err") || { grep -q 'HTTP 404' "$W/err" && continue; cat "$W/err" >&2; rm -rf "$W"; fail "gh api reviews"; return 1; }
     printf '%s\n' "$det" | jq -c . >> "$W/det" || { rm -rf "$W"; fail "jq (pull $n)"; return 1; }
-    rv=$(gha --paginate "repos/$OR/pulls/$n/reviews") || { rm -rf "$W"; fail "gh api reviews"; return 1; }
     printf '%s\n' "$rv" | jq -s -c --argjson n "$n" '{n:$n,reviews:(add // [])}' >> "$W/rev" || { rm -rf "$W"; fail "jq (reviews)"; return 1; }
   done <<<"$cand"
   web="https://${HOSTN:-github.com}/$OR"

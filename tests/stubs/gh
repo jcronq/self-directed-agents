@@ -5,7 +5,7 @@
 # Repo mode: GH_FIXTURES is a directory (see tests/stubs/repo-fixtures/) holding issues.json (or issues.1.json, issues.2.json ...:
 # one file per page, all pages only with --paginate), issue-comments.json, pulls-comments.json, pull-<n>.json, reviews-<n>.json.
 # The list calls honour state= and since= (updated_at) and sort by updated_at, like GitHub. GH_FAIL: comma list of
-# issues, icomments, pcomments, pull, reviews to fail; GH_DATE: the Date header of `api -i`.
+# issues, icomments, pcomments, pull, reviews to fail; GH_404: comma list like pull8,reviews8 (a 404 for that PR number); GH_DATE: the Date header of `api -i`.
 [ -n "${GH_LOG:-}" ] && echo "$*" >> "$GH_LOG"
 args="$*"; jqf=""; prev=""; for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; prev=$a; done
 out() { if [ -n "$jqf" ]; then printf '%s' "$1" | jq -r "$jqf"; else printf '%s' "$1"; fi; }
@@ -18,6 +18,7 @@ repo_fixture() { # sets rc 0 when the call was a repo-mode call and has been ans
   local fx=$GH_FIXTURES f n
   q() { sed -n "s/.*[?&]$1=\([^& ]*\).*/\1/p" <<<"$args"; }
   failing() { case ",${GH_FAIL:-}," in *",$1,"*) echo "stub gh: simulated failure ($1)" >&2; exit 1;; esac; }
+  gone() { n=$(sed -n 's#.*/pulls/\([0-9]*\).*#\1#p' <<<"$args"); case ",${GH_404:-}," in *",$1$n,"*) echo '{"message":"Not Found"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1;; esac; }
   filt() { jq -c --arg st "$(q state)" --arg since "$(q since)" 'map(select($st=="" or $st=="all" or .state==$st)|select($since=="" or .updated_at>=$since))|sort_by(.updated_at)' "$1"; }
   case "$args" in
     "api -i "*) printf 'HTTP/2.0 200 OK\nDate: %s\n\n{}\n' "${GH_DATE:-Tue, 01 Dec 2026 14:59:19 GMT}";;
@@ -26,8 +27,8 @@ repo_fixture() { # sets rc 0 when the call was a repo-mode call and has been ans
     *"/issues?"*) failing issues
       if [ -f "$fx/issues.1.json" ]; then for f in "$fx"/issues.[0-9].json; do filt "$f"; case "$args" in *--paginate*) ;; *) break;; esac; done
       else filt "$fx/issues.json"; fi;;
-    *"/pulls/"[0-9]*"/reviews"*) failing reviews; n=$(sed -n 's#.*/pulls/\([0-9]*\)/.*#\1#p' <<<"$args"); if [ -f "$fx/reviews-$n.json" ]; then cat "$fx/reviews-$n.json"; else echo '[]'; fi;;
-    *"/pulls/"[0-9]*) failing pull; n=$(sed -n 's#.*/pulls/\([0-9]*\).*#\1#p' <<<"$args"); cat "$fx/pull-$n.json";;
+    *"/pulls/"[0-9]*"/reviews"*) gone reviews; failing reviews; n=$(sed -n 's#.*/pulls/\([0-9]*\)/.*#\1#p' <<<"$args"); if [ -f "$fx/reviews-$n.json" ]; then cat "$fx/reviews-$n.json"; else echo '[]'; fi;;
+    *"/pulls/"[0-9]*) gone pull; failing pull; n=$(sed -n 's#.*/pulls/\([0-9]*\).*#\1#p' <<<"$args"); cat "$fx/pull-$n.json";;
     *) return 1;;
   esac
 }
