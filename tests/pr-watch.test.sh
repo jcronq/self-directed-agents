@@ -266,7 +266,7 @@ mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0
 check "trust: private, the account's own public repo and an org's public repo are trusted; a foreign public repo is not" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:true 4:false " ]'
 check "trust: orgs file has the epoch first and lowercase logins" '[ "$(sed -n 1p "$MD/orgs")" -gt 1700000000 ] && [ "$(sed -n "2,\$p" "$MD/orgs" | tr "\n" " ")" = "acme other-org " ]'
 mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs
-check "trust: a failing user/orgs call leaves the pass successful, private trusted and every public repo untrusted" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:false 3:false 4:false " ] && [ ! -f "$MD/orgs" ]'
+check "trust: a failing user/orgs call leaves the pass successful; private and the account's own public repos are trusted, other public repos are not" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:false 4:false " ] && [ ! -f "$MD/orgs" ]'
 mfx trust; mfresh; mkdir -p "$MD"; printf '1\nacme\n' > "$MD/orgs"; mpass MENTIONS_SINCE=$SINCE0 GH_FAIL=orgs
 check "trust: a failed refresh keeps the old orgs file and uses it (an org's public repo stays trusted; the account itself always is)" '[ $rc -eq 0 ] && [ "$(trl)" = "1:true 2:true 3:true 4:false " ] && [ "$(sed -n 2p "$MD/orgs")" = acme ]'
 mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0; c1=$(grep -c "user/orgs" "$T/gh.log"); mpass MENTIONS_SINCE=$SINCE0; c2=$(grep -c "user/orgs" "$T/gh.log")

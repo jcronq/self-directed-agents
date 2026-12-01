@@ -462,7 +462,7 @@ def isoz: type=="string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}
     | (.id+"."+(.updated_at|fromdateiso8601|tostring)) as $lid
     | select(($seen[0]|index($lid))==null)
     | ((.repository.owner|if type=="object" and (.login|type)=="string" then .login|ascii_downcase else "" end)) as $ol
-    | (.repository.private==true or ($orgsok and $ol!="" and ((([$me]+$orgs[0])|index($ol))!=null))) as $tr
+    | (.repository.private==true or ($ol!="" and $ol==$me) or ($orgsok and $ol!="" and (($orgs[0]|index($ol))!=null))) as $tr
     | ((.subject.title // "")|if type=="string" then clean|.[0:200] else "" end) as $ti
     | {v:1,id:$lid,ts:.updated_at,reason:$rs,kind:(if $ty=="Issue" then "issue" else "pr" end),repo:($u.o+"/"+$u.n),number:($u.num|tonumber),trusted:$tr}+(if $ti!="" then {title:$ti} else {} end)
   )|unique_by(.id)|sort_by(.ts,.id)),maxu:$maxu}
