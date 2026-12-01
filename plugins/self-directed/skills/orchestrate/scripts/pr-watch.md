@@ -54,7 +54,6 @@ Input is checked before anything runs; a bad value exits 2 with a message. Exact
 - `MAIL_ABOUT`: no newline or other control characters.
 - `STATE_DIR`: an absolute path without control characters, when set.
 
-
 ## Modes
 
 - **PR** (`PR=<n>`): mails as described at the top.
