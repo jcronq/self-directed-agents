@@ -97,10 +97,15 @@ relative to the directory of `orchestrate/AGENTS.md`, symlink resolved; an agent
 | New behaviour or a bug fix in a project with tests | `test-first` | Solid | `../test-first/SKILL.md` |
 
 When a situation in the table applies and the effort level is at or above its
-minimum, the lead invokes that skill with the Skill tool before its first edit
-(an agent without a Skill tool reads the file). The manual gives the rule; the
-skill gives the procedure. Below the minimum level, or for a small clear ask,
-invoke nothing and do not mention skills: a skill never delays a small ask.
+minimum, the lead invokes that skill with the Skill tool before any build or
+edit starts (an agent without a Skill tool reads the file). The manual gives
+the rule; the skill gives the procedure. Below the minimum level, or for a
+small clear ask, invoke nothing and do not mention skills: a skill never delays
+a small ask, and that guard wins over the `debug` row for an obvious fix.
+For new feature work the order is `brainstorm` (unless the owner already gave
+the what and why), then `write-plan`, then build; from Solid each code change
+uses `test-first`. Asking the owner the level is not the brainstorm: once the level is answered,
+this order still starts with `brainstorm`.
 Skills are for the lead; a worker follows its brief, and may use `test-first`
 and `debug` but does not run `brainstorm` or `write-plan`.
 

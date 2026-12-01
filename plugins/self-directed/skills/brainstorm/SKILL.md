@@ -46,7 +46,7 @@ State the level in your first line, per the manual's "Effort level" section. If 
    - each `Ruling:` with the cost if wrong (Autonomous);
    - what is left to the builder.
 8. **Review it** at Solid and Autonomous with a fresh reviewer who has only the document and no conversation. It reports only the questions a planner could not answer without guessing. Fix what you can from the project; bring only taste questions to the owner, in one message, most important first.
-9. **Hand over.** Give the design to `write-plan`, with a short list of the calls you made so the owner can check them.
+9. **Hand over.** Invoke `write-plan` (Skill tool) and give it the design, with a short list of the calls you made so the owner can check them.
 
 ## Gate
 
