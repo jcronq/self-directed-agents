@@ -1,0 +1,332 @@
+[
+  {
+    "id": "1001",
+    "unread": false,
+    "reason": "mention",
+    "updated_at": "2026-12-01T10:00:00Z",
+    "last_read_at": "2026-12-01T10:00:00Z",
+    "subject": {
+      "title": "Fix the widget",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/10",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1001"
+  },
+  {
+    "id": "1002",
+    "unread": true,
+    "reason": "review_requested",
+    "updated_at": "2026-12-01T10:01:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Review me",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/11",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1002"
+  },
+  {
+    "id": "1003",
+    "unread": true,
+    "reason": "assign",
+    "updated_at": "2026-12-01T10:02:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Assigned PR",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/12",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1003"
+  },
+  {
+    "id": "1004",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T10:03:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Issue mention",
+      "url": "https://api.github.com/repos/acme/widgets/issues/20",
+      "latest_comment_url": null,
+      "type": "Issue"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1004"
+  },
+  {
+    "id": "1005",
+    "unread": true,
+    "reason": "review_requested",
+    "updated_at": "2026-12-01T10:04:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Issue review",
+      "url": "https://api.github.com/repos/acme/widgets/issues/21",
+      "latest_comment_url": null,
+      "type": "Issue"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1005"
+  },
+  {
+    "id": "1006",
+    "unread": true,
+    "reason": "assign",
+    "updated_at": "2026-12-01T10:05:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Issue assign",
+      "url": "https://api.github.com/repos/acme/widgets/issues/22",
+      "latest_comment_url": null,
+      "type": "Issue"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1006"
+  },
+  {
+    "id": "1007",
+    "unread": true,
+    "reason": "author",
+    "updated_at": "2026-12-01T10:06:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Own PR",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/13",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1007"
+  },
+  {
+    "id": "1008",
+    "unread": true,
+    "reason": "comment",
+    "updated_at": "2026-12-01T10:07:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Commented",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/14",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1008"
+  },
+  {
+    "id": "1009",
+    "unread": true,
+    "reason": "state_change",
+    "updated_at": "2026-12-01T10:08:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Closed",
+      "url": "https://api.github.com/repos/acme/widgets/issues/23",
+      "latest_comment_url": null,
+      "type": "Issue"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1009"
+  },
+  {
+    "id": "1010",
+    "unread": true,
+    "reason": "subscribed",
+    "updated_at": "2026-12-01T10:09:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Subscribed",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/15",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1010"
+  },
+  {
+    "id": "1011",
+    "unread": true,
+    "reason": "team_mention",
+    "updated_at": "2026-12-01T10:10:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "Team mention",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/16",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1011"
+  },
+  {
+    "id": "1012",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T10:11:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "A commit",
+      "url": "https://api.github.com/repos/acme/widgets/issues/30",
+      "latest_comment_url": null,
+      "type": "Commit"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1012"
+  },
+  {
+    "id": "1013",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T10:12:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "A release",
+      "url": "https://api.github.com/repos/acme/widgets/issues/31",
+      "latest_comment_url": null,
+      "type": "Release"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1013"
+  },
+  {
+    "id": "1014",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T10:13:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "A suite",
+      "url": "https://api.github.com/repos/acme/widgets/issues/32",
+      "latest_comment_url": null,
+      "type": "CheckSuite"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1014"
+  },
+  {
+    "id": "1015",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T10:14:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "A discussion",
+      "url": "https://api.github.com/repos/acme/widgets/issues/33",
+      "latest_comment_url": null,
+      "type": "Discussion"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "https://api.github.com/notifications/threads/1015"
+  }
+]

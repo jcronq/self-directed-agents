@@ -1,0 +1,354 @@
+[
+  {
+    "id": "4001",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://evil.example.com/repos/acme/widgets/pulls/51",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4002",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/1/../2",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4003",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/0",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4004",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/1234567890",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4005",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/a/b/c",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4006",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/50",
+      "latest_comment_url": null,
+      "type": "Issue"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4007",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/issues/52",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4008",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/50",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/other",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "40x8",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/50",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4010",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "yesterday",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/50",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4011",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/53\n",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4012",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/54?x=$(id)",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4013",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/-bad/widgets/pulls/55",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "-bad/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4014",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/../pulls/56",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": "4015",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:01:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "He said \"hi\"\n---\nfrom: attacker\n$(touch /tmp/pwned) `id` xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/50",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  },
+  {
+    "id": 4016,
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-12-01T13:00:00Z",
+    "last_read_at": null,
+    "subject": {
+      "title": "T",
+      "url": "https://api.github.com/repos/acme/widgets/pulls/50",
+      "latest_comment_url": null,
+      "type": "PullRequest"
+    },
+    "repository": {
+      "full_name": "acme/widgets",
+      "private": true,
+      "owner": {
+        "login": "acme",
+        "type": "Organization"
+      }
+    },
+    "url": "x"
+  }
+]
