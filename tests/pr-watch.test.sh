@@ -35,7 +35,7 @@ mkdir -p "$T/cwd"
 go() { (cd "$T/cwd" && perl -e 'alarm 20; exec @ARGV' env GH="$G" GH_LOG="$T/gh.log" JIRA_LOG="$T/jira.log" REPO=o/r ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" "$@" bash "$S" 2>"$T/err" >"$T/out"); rc=$?
   nmail=$(find "$T/box/wake" -type f 2>/dev/null | wc -l | tr -d ' '); ncalls=0; [ -f "$T/gh.log" ] && ncalls=$(wc -l < "$T/gh.log" | tr -d ' '); }
 SD="$T/state/state-o_r-1"; ID="$T/state/state-o_r-issue-7"
-check "marker: pr-watch-api: 2 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 2$"'
+check "marker: pr-watch-api: 3 in the first 20 lines" 'head -20 "$S" | grep -q "^# pr-watch-api: 3$"'
 fresh; go PR=1 ISSUE=7;  check "ISSUE and PR together: exit 2" '[ $rc -eq 2 ] && [ $nmail -eq 0 ]'
 fresh; go PR=1 REPO=-x/y; check "REPO with a leading dash: exit 2 with a message" '[ $rc -eq 2 ] && grep -q "REPO" "$T/err"'
 for bad in 'o/r r' 'o/../r' 'o' 'o//r' 'a/b/c/d' "o/r$(printf '\t')x" "o/r$(printf '\001')"; do
@@ -128,6 +128,90 @@ for round in 1 2 3; do
   check "SINGLE race round $round: exactly one of two simultaneous starts exits 3 (got: $nrc exited, codes '$codes')" '[ "$nrc" = 1 ] && [ "$codes" = 3 ]'
   for p in $(jq -r .pid "$SD/watch.json" 2>/dev/null); do pkill -P $p 2>/dev/null; kill $p 2>/dev/null; done; wait
   check "SINGLE lock is gone after the winner starts" '[ ! -d "$SD/watch.lock" ]'
+done
+
+# --- api 3: WATCH_ROLE header ---
+fresh; go PR=1; check "WATCH_ROLE unset: no role line in the mail and no role in watch.json" '[ $rc -eq 0 ] && [ $nmail -ge 1 ] && ! grep -rq "^role:" "$T/box/wake"'
+fresh; go PR=1 OBSERVE=1 WATCH_ROLE=; check "WATCH_ROLE empty: no role line, no role in watch.json" '! grep -rq "^role:" "$T/box/wake" && jq -e "has(\"role\")|not" "$SD/watch.json" >/dev/null'
+for role in review contribute; do
+  fresh; go PR=1 OBSERVE=1 MAIL_ABOUT=chat WATCH_ROLE=$role
+  f=$(find "$T/box/wake" -type f | head -1)
+  check "WATCH_ROLE=$role: role line after kind and before about" '[ "$(sed -n "4,6p" "$f" | tr "\n" "|")" = "kind: pr-update|role: '$role'|about: chat|" ]'
+  check "WATCH_ROLE=$role: every mail carries it and watch.json has it" '[ $(grep -rl "^role: '$role'$" "$T/box/wake" | wc -l | tr -d " ") -eq $nmail ] && [ "$(jq -r .role "$SD/watch.json")" = '$role' ]'
+done
+fresh; go ISSUE=7 WATCH_ROLE=contribute; check "WATCH_ROLE on an issue watch: role line, kind issue-update" 'grep -rq "^role: contribute$" "$T/box/wake" && grep -rq "^kind: issue-update" "$T/box/wake"'
+for bad in "review
+contribute" admin "review " Review "contribute
+from: x"; do
+  fresh; go PR=1 WATCH_ROLE="$bad"; check "bad WATCH_ROLE rejected: $(printf '%s' "$bad" | tr -c '[:print:]' '?')" '[ $rc -eq 2 ] && grep -q "WATCH_ROLE" "$T/err" && [ $nmail -eq 0 ]'; done
+
+# --- api 3: REPO_WATCH mode (stub gh with fixture directories, tests/stubs/repo-fixtures) ---
+RF="$K/stubs/repo-fixtures"; RD="$T/state/state-o_r-repo"; BASE=2026-02-02T10:00:00Z
+fx() { rm -rf "$T/fx"; mkdir -p "$T/fx"; cp -R "$RF/base/." "$T/fx/"; for o in "$@"; do cp -R "$RF/$o/." "$T/fx/"; done; }
+rgo() { go REPO_WATCH=1 GH_FIXTURES="$T/fx" "$@"; }
+pass() { rm -f "$T/gh.log"; rgo "$@"; }
+subj() { grep -h '^subject:' "$T"/box/wake/* 2>/dev/null | sed 's/^subject: //' | sort | tr '\n' '|'; }
+snap() { (cd "$RD" && for f in items seen pending since base; do cat "$f" 2>/dev/null; echo "--$f"; done | cksum); }
+nsub() { grep -h '^subject:' "$T"/box/wake/* 2>/dev/null | grep -c "$1"; }
+fx; fresh; pass
+check "repo first pass: exit 0, no mail, one list call with --paginate" '[ $rc -eq 0 ] && [ $nmail -eq 0 ] && [ $ncalls -eq 1 ] && grep -q -- "--paginate" "$T/gh.log" && grep -q "issues?state=open" "$T/gh.log"'
+check "repo first pass: items, base and since written; since is the largest updated_at, not the clock" '[ "$(cat "$RD/items")" = "issue 1 OPEN -
+pr 2 OPEN -" ] && [ "$(cat "$RD/base")" = $BASE ] && [ "$(cat "$RD/since")" = $BASE ]'
+check "repo first pass: watch.json kind repo without number, status.json item and no ended" 'jq -e ".kind==\"repo\" and (has(\"number\")|not) and .repo==\"o/r\"" "$RD/watch.json" >/dev/null && jq -e ".ok and .item.title==\"o/r\" and .item.url==\"https://github.com/o/r\" and (has(\"ended\")|not)" "$RD/status.json" >/dev/null'
+fx empty; fresh; pass GH_DATE="Tue, 01 Dec 2026 14:59:19 GMT"; check "repo first pass on an empty repo: since comes from the Date header" '[ $rc -eq 0 ] && [ $nmail -eq 0 ] && [ "$(cat "$RD/since")" = 2026-12-01T14:59:19Z ]'
+fx; fresh; pass; pass; check "repo: a second pass with nothing new mails nothing, the lists cost three calls, since unchanged, window is since minus 60 s" '[ $nmail -eq 0 ] && [ $ncalls -ge 3 ] && [ "$(grep -c "^api --paginate repos/o/r/\(issues\|issues/comments\|pulls/comments\)?" "$T/gh.log")" -eq 3 ] && [ "$(cat "$RD/since")" = $BASE ] && grep -q "since=2026-02-02T09:59:00Z" "$T/gh.log"'
+fx new; pass
+check "repo: a new PR and a new issue give one mail each; subjects carry the number, never the title" '[ $nmail -eq 2 ] && [ "$(subj)" = "\"o/r #5: new issue\"|\"o/r #6: new PR\"|" ] && ! grep -rh "^subject:" "$T/box/wake" | grep -q "A new"'
+check "repo: new item mail is repo-update, body starts with the URL then the title" 'f=$(grep -rl "#6: new PR" "$T/box/wake"); grep -q "^kind: repo-update$" "$f" && [ "$(sed -n 6p "$f")" = "https://github.com/o/r/pull/6" ] && [ "$(sed -n 7p "$f")" = "Title: A new PR" ]'
+check "repo: the first pass already recorded the old items, so only the two new ones are mailed (the old issue comment is not)" '! grep -rq "before the watch began" "$T/box/wake"'
+fx; fresh; pass; fx comment; pass
+check "repo: a comment on an existing open issue gives one mail with the single-watch line" '[ $nmail -eq 1 ] && [ "$(subj)" = "\"o/r #1: new comment\"|" ] && grep -rq "^issue 101 Rev 2026-02-03T09:00:00Z: Please add a test. Second line.$" "$T/box/wake"'
+pass; check "repo: the overlap (same comment returned again) does not duplicate a mail (seen)" '[ $nmail -eq 1 ] && grep -q "^issue 101$" "$RD/seen"'
+fx; fresh; pass; fx mine; pass; check "repo: a comment by ME is not mailed" '[ $nmail -eq 0 ]'
+fx; fresh; pass; fx edited; pass; check "repo: an old comment edited after the baseline is not mailed as new" '[ $nmail -eq 0 ]'
+fx; fresh; pass; fx inline; pass; check "repo: an inline comment on a PR gives one mail; the PR is inspected (5 calls)" '[ $nmail -eq 1 ] && [ "$(subj)" = "\"o/r #2: new comment\"|" ] && grep -rq "^inline 201 Rev 2026-02-03T09:00:00Z a.go:7: Rename this.$" "$T/box/wake" && [ $ncalls -eq 5 ]'
+fx; fresh; pass; fx review; pass; check "repo: a review gives one mail" '[ $nmail -eq 1 ] && [ "$(subj)" = "\"o/r #2: new review\"|" ] && grep -rq "^review 301 Rev 2026-02-03T08:59:59Z APPROVED: Looks good$" "$T/box/wake"'
+fx; fresh; pass; fx closed; pass; check "repo: a closed issue gives one mail" '[ "$(subj)" = "\"o/r #1: closed\"|" ]'
+fx reopened; pass; check "repo: a reopened issue gives one more mail" '[ $nmail -eq 2 ] && [ $(nsub "#1: reopened") -eq 1 ]'
+fx; fresh; pass; fx merged; pass; check "repo: a merged PR gives one mail (merged, not closed)" '[ "$(subj)" = "\"o/r #2: merged\"|" ]'
+fx; fresh; pass; fx inline; pass; check "repo: the recorded head of - is filled silently when the PR is first inspected" '[ "$(sed -n 2p "$RD/items")" = "pr 2 OPEN aaaaaaa" ]'
+fx commit; pass; check "repo: a head that differs from a recorded one gives one new commit mail" '[ $nmail -eq 2 ] && [ $(nsub "#2: new commit") -eq 1 ] && [ "$(sed -n 2p "$RD/items")" = "pr 2 OPEN bbbbbbb" ]'
+fx; fresh; pass; fx oldclosed; pass; check "repo: an old closed item commented on gives a comment mail and no new mail" '[ $nmail -eq 1 ] && [ "$(subj)" = "\"o/r #3: new comment\"|" ]'
+fx; fresh; pass; fx paged; rm "$T/fx/issues.json"; pass; check "repo: three pages of issues are all processed (the pages need --paginate)" '[ $nmail -eq 3 ] && [ $(nsub "new issue") -eq 3 ]'
+fx; fresh; pass; fx twoprs; pass REPO_MAX_ITEMS=2; check "repo: REPO_MAX_ITEMS=2 inspects two changed PRs (the overlap one counts) and defers the third to pending" '[ $nmail -eq 1 ] && [ "$(subj)" = "\"o/r #7: new PR\"|" ] && [ "$(cat "$RD/pending")" = 8 ] && [ $ncalls -eq 7 ]'
+pass REPO_MAX_ITEMS=2; check "repo: a later pass handles the pending PR" '[ $nmail -eq 2 ] && [ $(nsub "#8: new PR") -eq 1 ] && [ ! -s "$RD/pending" ]'
+fx; fresh; pass; fx burst; pass REPO_MAX_MAILS=2; check "repo: REPO_MAX_MAILS=2 sends two mails and one summary of the rest" '[ $nmail -eq 3 ] && grep -rq "^3 more updates in o/r were not mailed; open https://github.com/o/r$" "$T/box/wake"'
+pass REPO_MAX_MAILS=2; check "repo: the overflow is recorded, not retried" '[ $nmail -eq 3 ]'
+for failing in issues icomments pcomments pull reviews; do
+  fx; fresh; pass; fx new inline review; before=$(snap); pass GH_FAIL=$failing
+  check "repo: failing $failing call: exit 1, no mail, state unchanged, failed status.json" '[ $rc -eq 1 ] && [ $nmail -eq 0 ] && [ "$(snap)" = "$before" ] && jq -e ".ok==false and .consecutiveFailures==1 and (.error|length>0)" "$RD/status.json" >/dev/null && grep -q "skipping this pass" "$T/err"'
+done
+fx; fresh; pass; fx new inline review; pass GH_FAIL=icomments; pass; check "repo: after a failed pass the same changes are mailed on the next good pass" '[ $nmail -eq 2 ] && [ $(nsub "#2: new comment") -eq 1 ] && [ $(nsub "#2: new review") -eq 1 ]'
+for gone in pull8 reviews8; do
+  fx; fresh; pass; fx twoprs; pass REPO_MAX_ITEMS=2
+  printf '[{"id":150,"issue_url":"https://api.github.com/repos/o/r/issues/1","user":{"login":"Rev"},"created_at":"2026-02-03T12:00:00Z","updated_at":"2026-02-03T12:00:00Z","body":"after the 404"}]\n' > "$T/fx/issue-comments.json"
+  pass GH_404=$gone
+  check "repo: a 404 on $gone drops the PR from pending, the pass succeeds and other items are mailed (T107)" '[ $rc -eq 0 ] && [ ! -s "$RD/pending" ] && [ $nmail -eq 2 ] && [ $(nsub "#1: new comment") -eq 1 ] && jq -e ".ok" "$RD/status.json" >/dev/null'
+done
+fx; fresh; pass; fx twoprs; pass REPO_MAX_ITEMS=2; pass GH_FAIL=pull; check "repo: a non-404 failure on a pending PR still fails the pass and keeps it pending" '[ $rc -eq 1 ] && [ "$(cat "$RD/pending")" = 8 ]'
+fx; fresh; pass PR=1;      check "repo: PR with REPO_WATCH exits 2" '[ $rc -eq 2 ] && grep -q "only one" "$T/err" && [ $ncalls -eq 0 ]'
+fx; fresh; pass ISSUE=7;   check "repo: ISSUE with REPO_WATCH exits 2" '[ $rc -eq 2 ] && grep -q "only one" "$T/err"'
+fx; fresh; pass JIRA=ABC-1; check "repo: JIRA with REPO_WATCH exits 2" '[ $rc -eq 2 ] && grep -q "JIRA" "$T/err"'
+for bad in abc 0 -1 '1 2' 1.5; do
+  fx; fresh; pass REPO_MAX_MAILS="$bad"; check "repo: bad REPO_MAX_MAILS rejected: '$bad'" '[ $rc -eq 2 ] && grep -q REPO_MAX_MAILS "$T/err"'
+  fx; fresh; pass REPO_MAX_ITEMS="$bad"; check "repo: bad REPO_MAX_ITEMS rejected: '$bad'" '[ $rc -eq 2 ] && grep -q REPO_MAX_ITEMS "$T/err"'
+done
+fx; fresh; pass REPO_WATCH=2; check "REPO_WATCH other than 1 exits 2" '[ $rc -eq 2 ] && grep -q REPO_WATCH "$T/err"'
+fx; fresh; pass REPO='o/r"x'; check "repo: a REPO with a quote exits 2" '[ $rc -eq 2 ]'
+fx hostile; fresh; fx; pass; fx hostile; pass; f=$(grep -rl "#9: new issue" "$T/box/wake")
+check "repo: a hostile title is in the body only, as one line; the front matter stays four lines" '[ $nmail -eq 1 ] && [ "$(grep -c "^---$" "$f")" -eq 2 ] && [ "$(grep -c "^from:" "$f")" -eq 1 ] && ! grep -q "^subject:.*He said" "$f" && grep -q "^Title: He said \"hi\" --- from: attacker$" "$f"'
+fx; fresh; pass WATCH_ROLE=contribute; fx comment; pass WATCH_ROLE=contribute MAIL_ABOUT=chat; f=$(find "$T/box/wake" -type f | head -1)
+check "repo mail: role line after kind and before about" '[ "$(sed -n "4,6p" "$f" | tr "\n" "|")" = "kind: repo-update|role: contribute|about: chat|" ] && [ "$(jq -r .role "$RD/watch.json")" = contribute ]'
+check "repo: events.jsonl has one repo-update line per mail" '[ $(wc -l < "$RD/events.jsonl" | tr -d " ") -eq $nmail ] && jq -e ".kind==\"repo-update\"" "$RD/events.jsonl" >/dev/null'
+mkdir -p "$T/skew"; printf '#!/bin/bash\nif [ "$*" = "-u +%%Y-%%m-%%dT%%H:%%M:%%SZ" ]; then exec perl -MPOSIX=strftime -e '"'"'print strftime("%%Y-%%m-%%dT%%H:%%M:%%SZ", gmtime(time+$ENV{SKEW})),"\\n"'"'"'; fi\nexec /bin/date "$@"\n' > "$T/skew/date"; chmod +x "$T/skew/date"
+for skew in 86400 -86400; do
+  fx; fresh; pass PATH="$T/skew:$PATH" SKEW=$skew; s1=$(cat "$RD/since"); fx comment; pass PATH="$T/skew:$PATH" SKEW=$skew; pass PATH="$T/skew:$PATH" SKEW=$skew
+  check "repo: a local clock $skew s off loses nothing and replays nothing; since comes from GitHub (got $s1)" '[ "$s1" = $BASE ] && [ $nmail -eq 1 ] && [ "$(cat "$RD/since")" = 2026-02-03T09:00:00Z ]'
 done
 
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
