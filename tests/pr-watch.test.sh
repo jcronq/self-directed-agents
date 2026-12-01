@@ -289,6 +289,8 @@ check "baseline: a newer since file wins; the overlap is 60 s" 'grep -q "since=2
 # idempotence, overlap, trimming
 mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0; mpass MENTIONS_SINCE=$SINCE0
 check "idempotence: the same pass twice records each mention once; seen has six ids" '[ $nl -eq 6 ] && [ $(wc -l < "$MD/seen" | tr -d " ") -eq 6 ]'
+mfx basic; mfresh; mpass MENTIONS_SINCE=$SINCE0; echo 2026-11-30T00:00:00Z > "$MD/since"; mpass MENTIONS_SINCE=$SINCE0
+check "idempotence: a replay (since lost, the whole list read again) records nothing twice" '[ $nl -eq 6 ] && [ $(wc -l < "$MD/seen" | tr -d " ") -eq 6 ]'
 mfx pages; mfresh; mpass MENTIONS_SINCE=$SINCE0; mpass MENTIONS_SINCE=$SINCE0
 check "idempotence: a second pass inside the overlap window re-reads seen items and records nothing (since 11:03:30, asked from 11:02:30)" '[ $nl -eq 6 ] && grep -q "since=2026-12-01T11:02:30Z" "$T/gh.log"'
 mfx pages; mfresh; mpass MENTIONS_SINCE=$SINCE0
