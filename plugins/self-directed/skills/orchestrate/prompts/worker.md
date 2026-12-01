@@ -24,3 +24,5 @@ How to work:
 Before reporting, confirm yourself that the change does what the brief asked (not just that the steps ran). Record anything the work taught you (a wrong assumption, a trap) in `lessons`.
 Every limitation, race or deferred item you write into docs must cite a ticket id before review is requested; list them in `known_limitations` as `{item, ticket}`. If there is no ticket yet, ask the lead to file one and say so in `unresolved`.
 Report using the Worker report schema. List every brief item and amendment in `amendments_addressed`.
+
+Adapted in part from Superpowers v7.0.2 (commit 22f0b46), skill "test-driven-development", by Jesse Vincent, MIT. See ../../../THIRD_PARTY_NOTICES.md.

@@ -7,7 +7,7 @@ BAD=0
 m() { bash "$HERE/spt-fixture.sh" $K; local name=$1; echo "== MUTATION: $name"; shift; ( cd $K && eval "$@" ); local out; out=$(KIT=$K /bin/bash $T); echo "$out" | grep -A3 '^FAIL' | cut -c1-150; local n; n=$(echo "$out" | grep -c '^FAIL'); echo "   -> $n FAIL"
   case "$name" in *"must stay green"*) [ "$n" -eq 0 ] || { echo "   !! control failed"; BAD=1; };; *) [ "$n" -gt 0 ] || { echo "   !! mutation not caught"; BAD=1; };; esac; }
 m "wrong name in test-first frontmatter" "sed -i '' 's/^name: test-first/name: testfirst/' $SK/test-first/SKILL.md"
-m "description one word changed (debug)" "sed -i '' 's/needs its cause/needs the cause/' $SK/debug/SKILL.md"
+m "description one word changed (debug)" "sed -i '' 's/cause is not proven/cause is not known/' $SK/debug/SKILL.md"
 m "description names Solid (write-plan)" "sed -i '' 's/^\(description: .*\)\$/\1 Solid only./' $SK/write-plan/SKILL.md"
 m "credit line wrong commit (brainstorm)" "sed -i '' 's/22f0b46/deadbee/' $SK/brainstorm/SKILL.md"
 m "credit line moved down from title (debug)" "sed -i '' 's/^# debug\$/# debug\n\nIntro sentence./' $SK/debug/SKILL.md"

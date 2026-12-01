@@ -25,7 +25,7 @@ State the level in your first line, per the manual's "Effort level" section. If 
 |---|---|
 | Spike | Do not run this skill. Start the spike. |
 | Prototype | Look first. One short message: play the ask back, state your calls, and ask at most one taste question, only if the answer would change what gets built. No design file; the design is the message. |
-| Solid | Look first. Two or three approaches with a recommendation, then a short design doc. One independent review of the design (the manual's "Independent review", cheaper model). |
+| Solid | Look first. Two or three approaches with a recommendation, then a short design doc. One independent review of the design (the manual's "Independent review", cheaper model). At Solid this one review covers the design and the plan together (see `write-plan`), not two. |
 | Autonomous | As Solid, with interfaces first (shared types, contracts, file ownership) and a design review by an independent reviewer. A taste question the owner cannot answer in time is parked, the work goes on, and you decide it as a `Ruling:` in the design with the cost if wrong. |
 
 ## Steps (Solid and Autonomous)

@@ -103,7 +103,7 @@ the rule; the skill gives the procedure. Below the minimum level, or for a
 small clear ask, invoke nothing and do not mention skills: a skill never delays
 a small ask, and that guard wins over the `debug` row for an obvious fix.
 For new feature work the order is `brainstorm` (unless the owner already gave
-the what and why), then `write-plan`, then build; from Solid each code change
+the what and why), then `write-plan`, then build; from Solid each behaviour change or bug fix
 uses `test-first`. Asking the owner the level is not the brainstorm: once the level is answered,
 this order still starts with `brainstorm`.
 Skills are for the lead; a worker follows its brief, and may use `test-first`

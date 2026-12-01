@@ -40,7 +40,7 @@ After the fix, consider adding checks at every layer the bad value passed throug
 Count your attempts. If one fails, go back to step 1 with what you learned. After the third failed fix, make no fourth attempt. Three failures usually mean a wrong design, not a wrong hypothesis: each fix exposes new shared state or coupling elsewhere, or needs a large refactor, or creates new symptoms.
 
 - **At Autonomous:** park that item, write up the three attempts and what each showed, suggest an effort level for a proper redesign ("Nothing escalates silently"), and continue with the other work.
-- **Below Autonomous:** stop and report to the owner with the same write-up, and suggest a level. Do not keep trying.
+- **Below Autonomous:** stop that item and report it to the owner with the same write-up, and suggest a level. Do not keep trying that item; keep working on the rest (manual section 1: park the item).
 
 ## Red flags: stop and go back to step 1
 

@@ -57,3 +57,5 @@ The inputs or failure modes the spec implies but no acceptance criterion exercis
 ## Defaults chosen
 
 One line each: the default, and why.
+
+Adapted from Superpowers v7.0.2 (commit 22f0b46), skill "writing-plans", by Jesse Vincent, MIT. See ../../THIRD_PARTY_NOTICES.md.

@@ -2,7 +2,7 @@
 
 Kit under test: `feat/superpowers` at ee4eb67. Control: kit `main` at 53b9cc8 (worktree, removed after). Effort: Autonomous. Tester: package L, fresh context, not an author or reviewer. Model of the sessions under test: Opus 5.5 (`modelUsage`).
 Transcripts are trimmed (assistant, tool_use, result, init) in `transcripts/`; resulting repo state in `diffs/`; `s10/` holds the install check.
-Counts come from the jsonl: tool calls = `tool_use` blocks in the lead's own stream (sub-agent tool calls are not in it); "skills" = `Skill` calls named `self-directed:*`.
+Counts come from the jsonl: tool calls = `tool_use` blocks in the stream, including sub-agent tool calls; "skills" = `Skill` calls named `self-directed:*`.
 
 ## How the run was set up (deviations from the plan, all forced)
 

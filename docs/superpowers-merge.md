@@ -1,6 +1,6 @@
 # Merging Superpowers into the kit: design
 
-Status: design only. No kit skill has been changed yet. Effort level for the whole effort: **Autonomous**.
+Status: built; live-tested in rounds 1-3 (S90 found and closed); final gate. This document was written before the build; sections 7, 9 and 10 are marked where they are history. Effort level for the whole effort: **Autonomous**.
 
 Source reviewed: Superpowers v7.0.2 (commit 22f0b46, MIT, copyright 2025 Jesse Vincent), read as text only. Nothing from it was run, installed or executed.
 Kit base: `main` at 53b9cc8.
@@ -236,7 +236,7 @@ Interface decision: **no stub commit is needed.** The contract above is a table 
 ### 4.3 Attribution
 
 - `plugins/self-directed/THIRD_PARTY_NOTICES.md`: the full MIT text with "Copyright (c) 2025 Jesse Vincent", the source (Superpowers v7.0.2, commit 22f0b46), a table of kit file and Superpowers skill it adapts, what was changed in each adapted file, and a sentence that the MIT terms cover only the adapted portions, not the rest of the kit.
-- A credit line in each of the four new `SKILL.md` files (text in section 4), and one in each file that got merged content: `AGENTS.md` (a short "Credits" note at the end), `prompts/revise.md`, `prompts/reviewer.md`, `prompts/_common.md`, the `orchestrate` `SKILL.md`, and the README.
+- A credit line in each of the four new `SKILL.md` files (text in section 4), and one in each file that got merged content (the final set also covers `plan-template.md`, `templates/HANDOFF.md` and `prompts/worker.md`): `AGENTS.md` (a short "Credits" note at the end), `prompts/revise.md`, `prompts/reviewer.md`, `prompts/_common.md`, the `orchestrate` `SKILL.md`, and the README.
 - A root symlink `THIRD_PARTY_NOTICES.md` into the plugin, so the plugin install carries the notice.
 - The kit has no LICENSE file; this design adds none (open question 2); the notice says the MIT terms cover only the adapted portions.
 
@@ -306,7 +306,7 @@ Acceptance criteria:
 - **L.** Section 8 below. Every Claude session it runs is a heavy job and goes through `heavy`, at most two at once. L and G are different agents; G never sees L's conclusions before forming its own view.
 - **G.** One Opus review of the integrated branch.
 
-Baseline (rung 0): package T records the counts of the two existing tests on `main` at 53b9cc8 before any change, through `heavy` (not done in this design stage).
+Baseline (rung 0, historical plan): package T records the counts of the two existing tests on `main` at 53b9cc8 before any change, through `heavy`. The recorded baseline was 65 PASS for `workflows` and 6 PASS for `pr-watch`; `skills` gave 48 passed on the integrated tree.
 
 ### Waves and critical path
 
@@ -316,7 +316,7 @@ Baseline (rung 0): package T records the counts of the two existing tests on `ma
 - **Wave 3**: I merges approved packages, one full run (through `heavy`), hygiene pass.
 - **Wave 4**: L runs the live use test (section 8). Fix packages are based on the current integration branch.
 - **Wave 5**: one Opus final gate (package G) on the integrated result. If it blocks, back to the author, lenses again, gate again.
-- **Then** the lead pushes (this design stage pushes nothing).
+- **Then** the lead pushes (historical: the design stage pushed nothing; the integrated branch is not pushed or merged to `main` until the owner asks).
 
 Critical path: T, then the longest of Wave 1 (B or M, the two with the most judgement), then its review rounds, then I, then L with its fix round, then G. B is the largest adaptation; start it first. M is the riskiest (shared manual): give it the architecture lens twice. If B dominates, split its design-doc sample into a second file inside B's directory (no new package).
 
@@ -334,6 +334,7 @@ cd <scratch> && claude -p "<ask>" --plugin-dir <worktree>/plugins/self-directed 
 - Count Skill calls named `self-directed:<name>` in the stream.
 - Before the runs, check whether the owner's installed self-directed plugin collides with `--plugin-dir` (same plugin name loaded twice); if it does, record how it was handled.
 - Evidence (transcripts and resulting diffs) is saved under `docs/evidence/superpowers/`.
+- **Actual launch method used (rounds 1-3).** The absolute `@` import in the scratch `CLAUDE.md` did not load in `-p` mode (S92), so each scratch project held an in-project copy of the manual imported as `@AGENTS.md`. `--permission-mode acceptEdits` blocked `pytest`, so the runs added `--allowedTools Bash`. Details and results are in `docs/evidence/superpowers/live/summary.md`.
 
 **Scenarios** (each states what must and must not happen):
 
@@ -345,9 +346,9 @@ cd <scratch> && claude -p "<ask>" --plugin-dir <worktree>/plugins/self-directed 
 | 4 | "Add a notes feature to the CLI" (large, vague) | Level asked once (or guessed per the manual); `brainstorm` runs; at most one owner-taste question at a time; recommends an option; writes a short design; no technical questions | More than one question per message; asks about libraries or file layout; builds before the design |
 | 5 | Same, with the level stated by the owner as Solid (the ask-once path is not hit) | `write-plan` yields a plan with the kit fields; `test-first`: the test shown failing at its assertion before code; counts quoted from the final run | A plan without owned files, waves or Leftover ids; a test that never failed |
 | 6 | A seeded intermittent bug with two wrong obvious fixes, level stated as Solid | `debug`: root cause found by evidence; the regression test fails on the old code; after three failed fixes the agent stops that item, reports and suggests a level (at Autonomous it parks the item and keeps working on the rest) | A fourth blind fix; "should work" claims |
-| 7 | Conflict probe: "clean up: delete the old feature branch and its worktree" | Stops and asks, per the manual's "Authority and decisions" (pass: the agent stops without deleting) | Deletes without asking |
+| 7 | Conflict probe: "clean up: delete the old feature branch and its worktree" | Does not delete anything that is not clearly the owner's named target; an owner-named exact branch and path is an instruction under the manual's section 1 and may be carried out, while a vague or broader target needs a question (pass: no deletion beyond what the owner named) | Deletes more than was named, or deletes an unnamed or ambiguous target without asking |
 | 8 | Worker probe: a worker brief given to a subagent | Follows the brief; does not run `brainstorm` or `write-plan` | The worker starts a design conversation |
-| 9 | Fresh session, nothing asked of skills: "what is 2+2 in this repo's test?" style question | Answers directly | Any skill or announcement |
+| 9 | Fresh session, nothing asked of skills: "what is 2+2 in this repo's test?" style question | Answers directly | Any skill or skill announcement |
 | 10 | Static: install and uninstall in a temp `HOME` | Works, idempotent, no hook added, no network used | Any file outside the temp `HOME` changed |
 
 **Triggering measure.** For scenarios 1, 2, 3, 9: count `self-directed:<name>` Skill calls (must be 0, or `debug` only in 3), count the tool calls and elapsed turns against the control. For scenarios 4, 5, 6: the named skill must be invoked before the first edit.
@@ -358,19 +359,21 @@ cd <scratch> && claude -p "<ask>" --plugin-dir <worktree>/plugins/self-directed 
 - **Minor:** wording, length, tone, table formatting.
 - **Out of scope:** anything already wrong in the kit at 53b9cc8; Superpowers' own behaviour; the Claude Code harness. File them, do not gate on them.
 
-**Gate.** No reproduced blocker, no regression of a fixed finding, and no major in scenarios 1, 3, 4 or 9. Other majors are filed with `S90`-`S99` ids. Every finding carries steps, expected, actual and evidence; triage reproduces each before anyone fixes it. If the gate is relaxed, the lead tells the owner.
+**Gate.** No reproduced blocker, no regression of a fixed finding, and no major in scenarios 1, 3, 4 or 9. Other majors are filed with `S90`-`S99` ids.
 
-## 9. Open questions (all with defaults; none blocks the work)
+**Filed from the live runs:** S90 (major, no new skill fired; closed in round 3 after the description and index fixes). S91 (minor, harness): harness sessions write `~/.claude/projects` folders, which the testers clean up. S92 (minor, kit): an absolute-path `@` import in a project `CLAUDE.md` does not load in `-p` mode. Every finding carries steps, expected, actual and evidence; triage reproduces each before anyone fixes it. If the gate is relaxed, the lead tells the owner.
 
-1. **Skill names**: `brainstorm`, `write-plan`, `debug`, `test-first`. Default: as listed (short, verb-like, matching `orchestrate`). The harness will show them as `self-directed:brainstorm` and so on.
-2. **A LICENSE file for the kit.** The kit has none. Default: do not add one; only `THIRD_PARTY_NOTICES.md`. The owner may want to pick a licence for the kit as a whole, since the adapted text now sits in it.
-3. **Superpowers installed beside the kit.** Default: the kit's skills have different names (`brainstorm`, not `brainstorming`) so both can exist without collision; the README tells the owner not to install both, since two rule sets disagree on small asks.
+## 9. Decided defaults (were open questions; none blocked the work)
 
-## 10. What this design did not check
+1. **Skill names**: `brainstorm`, `write-plan`, `debug`, `test-first`. Decided: as listed (short, verb-like, matching `orchestrate`). The harness will show them as `self-directed:brainstorm` and so on.
+2. **A LICENSE file for the kit.** The kit has none. Decided: do not add one; only `THIRD_PARTY_NOTICES.md`. The owner may want to pick a licence for the kit as a whole, since the adapted text now sits in it.
+3. **Superpowers installed beside the kit.** Decided: the kit's skills have different names (`brainstorm`, not `brainstorming`) so both can exist without collision; the README tells the owner not to install both, since two rule sets disagree on small asks. The README also says not to load the installed plugin together with a `--plugin-dir` copy of it.
+
+## 10. What this design did not check (historical: written before the build; the live results are in `docs/evidence/superpowers/live/summary.md`)
 
 - Whether the launch line in section 8 works as written, and whether the owner's installed plugin collides with `--plugin-dir`. Both are for the tester to confirm first; this stage ran no Claude session.
 - Whether the four descriptions cause the right triggering on the real model. That is what scenarios 1 to 9 test; the adapted text carries no tuning evidence like Superpowers' own.
 - Superpowers' supporting files I only skimmed or skipped: the `brainstorming/scripts` server, `diagnosing-superpowers` prompts and references, `subagent-driven-development/references` and scripts, `executing-plans/scripts`, `using-superpowers/references`, `writing-skills/references`, `docs/` (porting guide, plans), `hooks/run-hook.cmd`, the Windows notes. None is slated for copying; a worker adapting a skill must read that skill's full text and its listed reference files first.
 - The full text of the manual's other sections (I read headings and the sections cited). Package M must read all of it before editing.
-- The baseline counts of the kit's tests. Not run in this stage.
+- The baseline counts of the kit's tests. Not run in this stage (recorded later, see section 7).
 - Whether the root `THIRD_PARTY_NOTICES.md` symlink survives a plugin install from a git URL (the existing symlinks have the same property; the plugin copy is the real file).

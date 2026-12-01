@@ -17,7 +17,7 @@ Use `plan-template.md` (in this directory) as the one source of the plan's field
 |---|---|
 | Spike | No plan. Do the work. |
 | Prototype | A short plan in the reply, not a file: the template's fields in a few lines, one or two packages. |
-| Solid | A full plan file from the template. Parallel packages with owned files. One independent design review before building (manual section 1a). |
+| Solid | A full plan file from the template. Parallel packages with owned files. One independent review before building, covering the design and the plan together (manual section 1a); a Solid run gets one review, not two. |
 | Autonomous | A full plan file, interfaces first, reviewed by an independent agent before building (manual section 5). |
 
 If the owner has not stated a level and the ask is large, ask once (manual section 1a) before planning. Always name the level in the plan.
@@ -43,7 +43,7 @@ No placeholders. "TBD", "handle edge cases", "add validation", "write tests for 
 
 ## Self-review
 
-Run this yourself. At Solid and above it comes in addition to the independent review of the plan, not instead of it.
+Run this yourself. At Autonomous it comes in addition to the independent review of the plan, not instead of it. At Solid the one review covers design and plan together.
 1. **Coverage:** every requirement in the spec points to a package or criterion. List gaps.
 2. **Placeholders and transcripts:** no line that decides nothing; no body the signature and tests already determine.
 3. **Consistency:** names and types match across packages (a function called `clearLayers()` in one and `clearFullLayers()` in another is a bug).
