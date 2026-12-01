@@ -1,0 +1,20 @@
+?? .claude/
+## feat/notes
+785ada4 Merge package B: CLI wiring and docs
+6a4aa12 Merge package A: notes storage
+5196c9a Preserve file mode, write through symlinks, test temp cleanup, add annotations
+692e850 Mention add/list in --help; document usage-error exit status
+b61aa3e Wire add/list notes commands into the CLI; document notes and limitations
+c531530 Add notes storage module with tests
+5d85709 Add project profile and notes feature plan
+## feat/notes-a
+5196c9a Preserve file mode, write through symlinks, test temp cleanup, add annotations
+c531530 Add notes storage module with tests
+5d85709 Add project profile and notes feature plan
+## feat/notes-b
+692e850 Mention add/list in --help; document usage-error exit status
+b61aa3e Wire add/list notes commands into the CLI; document notes and limitations
+5d85709 Add project profile and notes feature plan
+d730b88 setup
+10ce9e4 tune seeded bug
+4a8005e seed bug

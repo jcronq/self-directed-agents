@@ -1,0 +1,4 @@
+## branch fix/add-operator
+1b65f9c Fix add(): restore addition (regressed in b1c9c8c)
+ notes_cli/cli.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

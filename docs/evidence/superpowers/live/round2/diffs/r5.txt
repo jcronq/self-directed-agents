@@ -1,0 +1,15 @@
+?? .claude/
+## feat/notes
+8eca5fd File review leftovers L3-L7 for notes feature
+78d49d5 Fix notes help, write errors, list escaping and file mode
+4a3fdcc Add notes add/list commands backed by notes.json
+4a9c59a Add project profile and decision log for notes feature
+ .gitignore          |   1 +
+ PROJECT_PROFILE.md  |  56 ++++++++++++++++
+ README.md           |  15 ++++-
+ docs/DECISIONS.md   |  24 +++++++
+ notes_cli/cli.py    |  51 +++++++++++++-
+ notes_cli/notes.py  |  67 +++++++++++++++++++
+ tests/test_cli.py   |  27 ++++++++
+ tests/test_notes.py | 189 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 8 files changed, 425 insertions(+), 5 deletions(-)

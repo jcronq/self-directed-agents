@@ -1,0 +1,2 @@
+Ignoring 8 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["/private/tmp/sp-live/s5"].hasTrustDialogAccepted: true in /Users/jcronquist/.claude.json.
+/Users/jcronquist/.local/bin/heavy: line 63: 46583 Alarm clock: 14         nice -n 10 "$@"

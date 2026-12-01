@@ -1,0 +1,4 @@
+## feature/notes
+60f1a6c Merge feature/notes: notes add/list CLI commands
+d5e2b66 Log live-test finding L7
+9c5e7e8 Log review leftovers L4-L6

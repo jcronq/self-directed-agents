@@ -1,0 +1,24 @@
+## branch feat/notes
+09e1a72 notes: profile, design, store interface stub, leftovers
+ .gitignore           |  1 +
+ LEFTOVERS.md         |  4 ++++
+ PROJECT_PROFILE.md   | 40 ++++++++++++++++++++++++++++++++++++++++
+ docs/notes-design.md | 49 +++++++++++++++++++++++++++++++++++++++++++++++++
+ notes_cli/store.py   | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 141 insertions(+)
+## branch feat/notes-cli
+09e1a72 notes: profile, design, store interface stub, leftovers
+ .gitignore           |  1 +
+ LEFTOVERS.md         |  4 ++++
+ PROJECT_PROFILE.md   | 40 ++++++++++++++++++++++++++++++++++++++++
+ docs/notes-design.md | 49 +++++++++++++++++++++++++++++++++++++++++++++++++
+ notes_cli/store.py   | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 141 insertions(+)
+## branch feat/notes-store
+09e1a72 notes: profile, design, store interface stub, leftovers
+ .gitignore           |  1 +
+ LEFTOVERS.md         |  4 ++++
+ PROJECT_PROFILE.md   | 40 ++++++++++++++++++++++++++++++++++++++++
+ docs/notes-design.md | 49 +++++++++++++++++++++++++++++++++++++++++++++++++
+ notes_cli/store.py   | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 141 insertions(+)

@@ -13,6 +13,12 @@ Context a fresh session or host needs that isn't in the repo, git history or mem
 |---|---|---|
 | <package> | merged / approved-unmerged / in review / blocked | <PR, SHA, counts> |
 
+Status vocabulary for a package or worker: `done`, `done with concerns` (say what), `blocked` (say on what), `needs context` (say what is missing). In worker reports, put it as free text in `unresolved`.
+
+## Decision log
+One line per default you chose, so the owner can reverse it cheaply:
+- Ruling: <what you decided>, <why>, <cost if wrong>
+
 ## In flight
 - <run id / branch / where its output lands; how to check that it's alive>
 
@@ -27,3 +33,5 @@ Context a fresh session or host needs that isn't in the repo, git history or mem
 
 ## Needs the owner
 - <decision, login or approval, and the default you'll use if they don't answer>
+
+Adapted in part from Superpowers v7.0.2 (commit 22f0b46), skill "subagent-driven-development", by Jesse Vincent, MIT; see THIRD_PARTY_NOTICES.md in the self-directed-agents kit.

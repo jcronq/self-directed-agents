@@ -1,0 +1,46 @@
+## install claude (1)
+Claude Code (global):
+  added to /tmp/sp-live/home/.claude/CLAUDE.md
+  linked /tmp/sp-live/home/.local/bin/heavy
+  linked /tmp/sp-live/home/.local/bin/pr-watch
+  NOTE: add /tmp/sp-live/home/.local/bin to PATH so agents can run `heavy`.
+  NOTE: the manual import brings only the manual and its skills index, not the skills.
+  Install the skills with the plugin: ./install.sh plugin
+  (in Claude Code: /plugin install self-directed@self-directed-agents)
+  or read them at /Users/jcronquist/dev/.kit-worktrees/superpowers/plugins/self-directed/skills/
+rc=0
+## install claude (2, idempotence)
+Claude Code (global):
+  updated in /tmp/sp-live/home/.claude/CLAUDE.md
+  linked /tmp/sp-live/home/.local/bin/heavy
+  linked /tmp/sp-live/home/.local/bin/pr-watch
+  NOTE: add /tmp/sp-live/home/.local/bin to PATH so agents can run `heavy`.
+  NOTE: the manual import brings only the manual and its skills index, not the skills.
+  Install the skills with the plugin: ./install.sh plugin
+  (in Claude Code: /plugin install self-directed@self-directed-agents)
+  or read them at /Users/jcronquist/dev/.kit-worktrees/superpowers/plugins/self-directed/skills/
+rc=0
+## codex
+Codex (global):
+  added to /tmp/sp-live/home/.codex/AGENTS.md
+rc=0
+Codex (global):
+  updated in /tmp/sp-live/home/.codex/AGENTS.md
+rc=0
+## project
+Project /tmp/sp-live/home/proj:
+  created PROJECT_PROFILE.md (fill it in, or run the project-profile skill)
+  added to /tmp/sp-live/home/proj/AGENTS.md
+rc=0
+Project /tmp/sp-live/home/proj:
+  PROJECT_PROFILE.md exists, left alone
+  updated in /tmp/sp-live/home/proj/AGENTS.md
+rc=0
+## plugin
+In Claude Code, run:
+  /plugin marketplace add /Users/jcronquist/dev/.kit-worktrees/superpowers        (or the git URL of this repo)
+  /plugin install self-directed@self-directed-agents
+It installs six skills: orchestrate, project-profile, brainstorm, write-plan, debug, test-first.
+rc=0
+  removed from /tmp/sp-live/home/.claude/CLAUDE.md
+  removed from /tmp/sp-live/home/.codex/AGENTS.md

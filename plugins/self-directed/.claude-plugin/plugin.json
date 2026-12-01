@@ -1,6 +1,6 @@
 {
   "name": "self-directed",
-  "version": "0.1.0",
-  "description": "Self-directed, test-to-completion agent work: project profiles, reviewed multi-agent builds, and live use-test acceptance gates.",
+  "version": "0.2.0",
+  "description": "Self-directed, test-to-completion agent work: project profiles, reviewed multi-agent builds, and live use-test acceptance gates, plus the skills brainstorm, write-plan, debug and test-first (adapted from Superpowers, MIT).",
   "author": { "name": "jcronq" }
 }

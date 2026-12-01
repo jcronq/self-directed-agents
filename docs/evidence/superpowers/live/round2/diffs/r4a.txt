@@ -1,0 +1,9 @@
+?? .claude/
+## worktree-agent-aca0a6342ca5baadf
+60b0a08 Add notes feature: add/list/rm with JSON storage
+ PROJECT_PROFILE.md  |  8 +++++++
+ README.md           | 17 +++++++++++---
+ notes_cli/cli.py    | 35 +++++++++++++++++++++++++++-
+ notes_cli/notes.py  | 63 +++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_notes.py | 67 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 186 insertions(+), 4 deletions(-)

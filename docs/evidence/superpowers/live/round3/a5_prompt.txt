@@ -1,0 +1,1 @@
+Effort: Solid. Add a notes feature to the CLI: 'notes add TEXT' appends a note and 'notes list' prints them. Brainstorm answers from me, already decided: stored in a plain JSON file notes.json in the current directory, newest last, no edit/delete/tags, keep the existing greeting behaviour working. Take it from there.

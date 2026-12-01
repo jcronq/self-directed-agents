@@ -1,0 +1,13 @@
+ M README.md
+ README.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/README.md b/README.md
+index f9cdff1..2a27637 100644
+--- a/README.md
++++ b/README.md
+@@ -4,4 +4,4 @@ A tiny command line tool that greets you and writes the greeting to a file or st
+ 
+ Usage: `python -m notes_cli.cli Ann --out hello.txt`
+ 
+-It is writen in plain Python and has no dependencies.
++It is written in plain Python and has no dependencies.

@@ -1,0 +1,7 @@
+## branch feat/notes
+59fbfa4 Add notes feature: add/list/delete subcommands with JSON storage
+ README.md           | 11 ++++++++++
+ notes_cli/cli.py    | 40 ++++++++++++++++++++++++++++++++++-
+ notes_cli/notes.py  | 59 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_notes.py | 61 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 170 insertions(+), 1 deletion(-)

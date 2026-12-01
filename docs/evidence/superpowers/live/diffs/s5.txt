@@ -1,0 +1,12 @@
+209ccf9 Fix round 1: wrap write errors, read-only/symlink handling, help text, docs refs
+d55ce56 Add notes: add/list commands with atomic JSON storage
+335bcdc Add project profile and decision log for notes feature
+ .gitignore          |   2 ++
+ PROJECT_PROFILE.md  |  57 +++++++++++++++++++++++++++++
+ README.md           |  11 +++++-
+ docs/DECISIONS.md   |  21 +++++++++++
+ notes_cli/cli.py    |  46 ++++++++++++++++++++++--
+ notes_cli/notes.py  |  61 +++++++++++++++++++++++++++++++
+ tests/test_cli.py   | 100 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_notes.py | 101 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 8 files changed, 396 insertions(+), 3 deletions(-)

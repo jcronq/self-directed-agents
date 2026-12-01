@@ -1,0 +1,12 @@
+?? .claude/
+## feat/notes
+## worktree-feat-notes
+abd4c81 Add notes feature: JSON store and add/list/show/delete subcommands
+ PROJECT_PROFILE.md  | 71 ++++++++++++++++++++++++++++++++++++++++++++
+ README.md           | 24 +++++++++++++--
+ docs/DECISIONS.md   | 10 +++++++
+ notes_cli/cli.py    | 85 ++++++++++++++++++++++++++++++++++++++++++++++-------
+ notes_cli/store.py  | 55 ++++++++++++++++++++++++++++++++++
+ tests/test_cli.py   | 55 +++++++++++++++++++++++++++++++++-
+ tests/test_store.py | 34 +++++++++++++++++++++
+ 7 files changed, 320 insertions(+), 14 deletions(-)

@@ -1,0 +1,6 @@
+## feature/notes
+5cfb6aa Handle corrupt/unwritable notes files; strip leading -- in add
+fc67d2c Add notes add/list/delete commands with JSON store
+d730b88 setup
+10ce9e4 tune seeded bug
+4a8005e seed bug

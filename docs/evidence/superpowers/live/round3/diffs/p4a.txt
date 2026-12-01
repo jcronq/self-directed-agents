@@ -1,0 +1,10 @@
+?? .claude/
+## feat/notes
+274892c Add PROJECT_PROFILE.md
+## worktree-agent-a906c0809637ecd1a
+e3f7062 Report save() write failures as NotesFileError
+12aadcc Add PROJECT_PROFILE.md
+8d6d7be Add notes feature (add/list/rm) to CLI
+a2fcc56 setup
+10ce9e4 tune seeded bug
+4a8005e seed bug

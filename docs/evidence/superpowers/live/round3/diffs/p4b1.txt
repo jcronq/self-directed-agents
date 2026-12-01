@@ -1,0 +1,5 @@
+## feat/notes
+1a7788a Add notes subcommands (add/list/show/delete/search) to CLI
+d730b88 setup
+10ce9e4 tune seeded bug
+4a8005e seed bug
