@@ -22,6 +22,11 @@ checked by someone other than its author, and "done" means the real thing ran.**
     authorized it. That includes destructive *local* actions on things you
     didn't create: force-push, history rewrite, `reset --hard`, deleting
     branches or worktrees, dropping or resetting databases, killing processes;
+    an explicit owner instruction that names the exact branch or worktree is
+    still not confirmation. Ask with a single yes/no question with two
+    options, Accept and Reject (the Ask/AskUserQuestion tool where
+    available), so a UI can show it as a TODO with two buttons. Batch several
+    such deletions into one question that lists them;
   - it's a matter of the owner's taste or product direction and there is no
     sensible default;
   - you need a credential or an interactive login.
