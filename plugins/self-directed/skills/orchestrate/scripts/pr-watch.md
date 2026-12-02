@@ -12,7 +12,7 @@ Issue mode (`ISSUE=<n>`, see "Modes") mails on a changed label or assignee set a
 
 Repo mode (`REPO_WATCH=1`, see "Modes") watches every issue and PR of one repository with a single process: the first pass records what is open and mails nothing, later passes mail what changed (new items, comments, reviews, a new head commit, closed, merged, reopened). Subjects carry the item number and the event, never the title.
 
-The script carries the line `# pr-watch-api: 4` in its first 20 lines, so a tool can tell this version (modes, `WATCH_ROLE` and state files below) from an older one. Marker 4 added mentions mode (`MENTIONS_WATCH`) and Jira detection (`JIRA_DETECT`); marker 3 added `WATCH_ROLE` and repo mode; marker 2 added issue mode and the state files.
+The script carries the line `# pr-watch-api: 5` in its first 20 lines, so a tool can tell this version (modes, `WATCH_ROLE` and state files below) from an older one. Marker 5 added the conflict check (`CONFLICT_CHECK`, see "Conflict check"); marker 4 added mentions mode (`MENTIONS_WATCH`) and Jira detection (`JIRA_DETECT`); marker 3 added `WATCH_ROLE` and repo mode; marker 2 added issue mode and the state files.
 
 ```bash
 MAIL_BOX=~/agent-mail/me REPO=owner/name ISSUE=45 pr-watch.sh   # watch an issue
@@ -33,6 +33,16 @@ A failed `gh` or `jq` call skips the whole pass: nothing is mailed, no state is 
 | `REPO_WATCH` | unset | `1`: watch the whole repo (repo mode). With `PR` or `ISSUE` it exits 2 ("set PR, ISSUE or REPO_WATCH, only one"); so does `JIRA`; any other value exits 2. `REPO` must then use only letters, digits, `.`, `_`, `-` and `/` |
 | `REPO_MAX_MAILS` | `20` | Repo mode: most mails one pass sends (digits, at least 1); the rest are summarized in one last mail |
 | `REPO_MAX_ITEMS` | `10` | Repo mode: most changed PRs inspected (two calls each) in one pass (digits, at least 1); the rest wait in `pending` for the next pass |
+| `CONFLICT_CHECK` | unset | `1` (repo mode only): trial-merge pairs of open PRs and write `conflicts.json`. Any other value exits 2; without `REPO_WATCH=1` it exits 2 ("CONFLICT_CHECK needs REPO_WATCH=1"). Unset: no call, no file, no validation, behaviour byte for byte as marker 4. See "Conflict check" |
+| `CONFLICT_OVERLAP` | unset | `1` (needs `CONFLICT_CHECK=1`, else exits 2): also record pairs that merge cleanly but touch the same files, and write `overlap/*.json` for each |
+| `CONFLICT_MAX_PRS` | `50` | Open PRs considered, most recently updated first; the rest are counted in `skippedPrs` (digits, at least 1) |
+| `CONFLICT_PAIRS_PER_PASS` | `50` | Trial merges per pass; the rest are queued (digits, at least 1) |
+| `CONFLICT_MIRROR_MAX_MB` | `2000` | Cap on the size of `mirror.git` (digits, at least 1) |
+| `CONFLICT_FETCH_TIMEOUT` | `300` | Seconds one `git fetch` may take (digits, at least 1; enforced with `perl -e alarm`) |
+| `CONFLICT_DIFF_MAX` | `60000` | Bytes of diff per side in an overlap file (digits, at least 1) |
+| `CONFLICT_VIEWER_EVERY` | `50` | Passes between `gh api user` lookups of the viewer login (digits, at least 1) |
+| `CONFLICT_GC_EVERY` | `50` | Passes between `git gc --prune=now` runs (digits, at least 1) |
+| `CONFLICT_REMOTE` | unset | A test seam: an absolute path of the git remote to fetch instead of `https://<host>/<owner>/<repo>.git` (`protocol.file.allow=always` is then passed; without it only `https` is allowed) |
 | `WATCH_ROLE` | unset | `review` or `contribute` (anything else exits 2): adds a `role:` header line to every mail and `role` to `watch.json`. See "What the role is for" |
 | `ME` | `gh api user --jq .login` (with `--hostname HOST` for a `HOST/OWNER/REPO`) | Your GitHub login; its comments are not reported (matched case-insensitively). Must match `[A-Za-z0-9_-]`, else exit 2 |
 | `INTERVAL` | `60` | Seconds between passes: digits with an optional fraction (`0.5`), above 0 |
@@ -58,6 +68,7 @@ Input is checked before anything runs; a bad value exits 2 with a message. Exact
 - `REPO`: `OWNER/REPO` or `HOST/OWNER/REPO`; no leading `-`, whitespace, control characters or `..`.
 - `PR`, `ISSUE`: digits only (leading zeros are dropped: `007` is `7`).
 - `REPO_WATCH`: `1`; not together with `PR`, `ISSUE` or `JIRA`; `REPO_MAX_MAILS` and `REPO_MAX_ITEMS` digits, at least 1.
+- `CONFLICT_CHECK`, `CONFLICT_OVERLAP`: empty or `1`; the other `CONFLICT_*` variables are digits, at least 1, checked only when `CONFLICT_CHECK=1`.
 - `WATCH_ROLE`: empty, `review` or `contribute`; a closed set, so the header cannot carry a newline or any other text.
 - `JIRA`: a key matching `^[A-Z][A-Z0-9_]+-[0-9]+$`.
 - `INTERVAL`: digits with an optional fraction, above 0.
@@ -92,6 +103,53 @@ One process watches every issue and PR of the repo; it never starts a watcher pe
 ### Calls per pass
 
 A quiet pass costs 3 calls (the three lists, one call each, one more per 100 results), or 5 when the most recent change was to a PR, because the 60 s overlap keeps re-reading that PR (its pull and its reviews). Each changed PR costs two more calls, at most `2 x REPO_MAX_ITEMS` extra: 23 per pass in the worst case with the defaults. The first pass costs `ceil(open items / 100)`.
+
+## Conflict check
+
+`CONFLICT_CHECK=1` with `REPO_WATCH=1` adds a conflict pass after every successful repo pass: it lists the open PRs, fetches them into a local bare repository and trial-merges pairs of PRs that have the same base branch, so the owner learns that two open PRs will conflict before either merges. It never writes to GitHub and never checks anything out. **Its failure never fails the repo pass**: every problem is written to `conflicts.json` as `ok: false` and the repo watch carries on.
+
+- **Each pass**: `git --version` is read; below 2.38 (or no git) the pass writes `conflicts.json` `{ok: false, error: "needs git 2.38 or newer", git: <version>}` and stops, the repo watch carries on. Then `gh api user --jq .login` (the viewer; at the start and every `CONFLICT_VIEWER_EVERY` passes; a failure keeps the last viewer, read from the earlier `conflicts.json` after a restart), then one `gh api --paginate repos/<r>/pulls?state=open&per_page=100`. A failed list writes `ok: false "gh api pulls failed"` and stops.
+- **Validation**: a PR is used only when its number is 1 to 9999999, its head is 40 lower-case hex digits and its base ref is 1 to 100 characters of letters, digits and `. _ / + -` with no leading dash or slash, no `..`, `//`, `.lock` ending, trailing dot or component starting with a dot. Others are dropped silently. `author` is `user.login` when it matches `^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$`, else absent; `viewer` is validated the same way. Titles and bodies are cut to 200 and 1000 characters with control characters replaced by a space. Values reach git only as separate arguments (after `--`, or as a refspec built from digits and a validated ref), `jq` takes text through `--arg`, `GIT_TERMINAL_PROMPT=0`, `GIT_LITERAL_PATHSPECS=1`, and only `https` (or the `CONFLICT_REMOTE` path) may be fetched. File names with a control character, a leading dash or `..` are dropped from every list. The credential comes from `gh auth git-credential` (`-c credential.helper`), never from a command line or log line, and a `fetch failed` message has token patterns removed.
+- **What is checked**: PRs sorted by `updated_at` (newest first), at most `CONFLICT_MAX_PRS`; pairs are the PRs with the same base. A pair is checked when it has no recorded result at the current heads (a new or force-pushed head, a new PR, a pair left in the queue, or an overlap result whose file is missing); pairs with a changed PR go first, then the queue (oldest first). At most `CONFLICT_PAIRS_PER_PASS` pairs run a pass, the rest are written to `conflicts/queue` and counted in `queued`; 50 PRs are 1225 pairs, 25 passes. Drafts are included. An unchanged set causes no fetch and no git call beyond `git --version`.
+- **The trial merge**: `git merge-tree --write-tree -z --name-only --no-messages refs/pr/A refs/pr/B` in the bare mirror: exit 0 clean, 1 conflict (the names after the tree id are the files), anything else is a pair error (one stderr line, the pair stays queued, the pass goes on). With `CONFLICT_OVERLAP=1` a clean pair is `overlap` when `git diff --name-only <merge-base(base, PR)> refs/pr/N` of both PRs share a file, else clean. Every diff carries `--no-ext-diff --no-textconv`. The result is a pairwise check of the two heads against their own merge bases, not against the current base: rebasing may change it.
+- **Fetching and refs**: `mirror.git` is made with `git init --bare` and fetches only `+refs/heads/<base>:refs/base/<base>` (a slash in the base becomes `%2F`) and `+refs/pull/<n>/head:refs/pr/<n>`, for the PRs of the pairs about to be checked, in batches of 10 PR refs (the bases go with the first batch), each fetch limited by `CONFLICT_FETCH_TIMEOUT`. A failed fetch writes `ok: false "fetch failed: <last stderr line>"`, keeps the old pairs, does not advance `conflicts/prs` and is retried next pass.
+
+### Disk use
+
+The mirror holds the history reachable from the base branches in use and the open PR heads (about one clone of the bases plus the PR heads), nothing else. `CONFLICT_MIRROR_MAX_MB` (default 2000) caps it. Every pass the kit deletes with `git update-ref -d` every `refs/pr/*` and `refs/base/*` that is no longer in the current set (`fetch --prune` does not remove refs we stopped asking for); `git gc --prune=now --quiet` runs every `CONFLICT_GC_EVERY` passes and at once when `du -sk` finds the mirror over the cap, and **the size is read again after the gc** before `ok: false "mirror over <N> MB"` is written. That state lasts one pass: the next pass retries the cleanup and the size, so it clears itself when the size drops (a closed PR, a raised cap) with no restart. Because the cap is checked after each fetch batch, the peak during a fetch can exceed the cap by at most one batch of 10 PR heads. Removing `mirror.git` frees everything; the next check fetches again.
+
+### Files
+
+In `state-<repo>-repo/`. Only `conflicts.json` and `overlap/` are meant to be read by another program.
+
+| File | Content |
+|---|---|
+| `conflicts.json` | Written (temporary file, then rename) after every pass that ran, also a failed one. |
+| `overlap/<a>-<b>-<aHead7>-<bHead7>.json` | One per overlap pair: `v: 1`, `files`, and for `a` and `b`: `n`, `head`, `title`, `body`, `diff` (`git diff -U5` of the shared files, cut to `CONFLICT_DIFF_MAX` bytes), `truncated`. All PR text is untrusted. Pruned when the pair changes or closes, or `CONFLICT_OVERLAP` is off. |
+| `mirror.git/` | The bare repository. |
+| `conflicts/prs` | `<n> <head> <base>` per PR of the last full pass. |
+| `conflicts/pairs` | One JSON object per checked pair at its heads, clean ones too (`kind`: `conflict`, `overlap`, `disjoint` or `clean`), so a result is not computed again. |
+| `conflicts/queue` | `<a>-<b>` per pair waiting, oldest first. |
+
+`conflicts.json` fields and how each is validated by the script (a reader must validate them again):
+
+| Field | Rule |
+|---|---|
+| `v` | `1` |
+| `ts` | UTC ISO time of the end of the pass |
+| `ok` | `false` when the pass could not run: git too old, list or fetch failed, mirror over the cap |
+| `error` | one line, only when `ok` is false |
+| `git` | the `git --version` number (absent when git is missing) |
+| `prs` | the considered open PRs, newest update first: `n`, `head` (40 hex), `base` (validated as above), `draft` (only `true`), `author` (login pattern, else absent) |
+| `skippedPrs` | open PRs left out by `CONFLICT_MAX_PRS` |
+| `pairs` | pairs of `kind` `conflict`, or `overlap` with `CONFLICT_OVERLAP=1`: `a` below `b`, `aHead`, `bHead` (40 hex), `files` (at most 200 safe names; for a conflict, the conflicted paths), `at` (ISO). Only pairs whose PRs are open at those heads |
+| `checked`, `queued` | pairs checked at the current heads, and pairs waiting (the pair cap, pair errors) |
+| `mirrorBytes` | `du -sk` of `mirror.git` times 1024 after the pass; absent when there is no mirror |
+| `viewer` | the token account's login (login pattern); absent when unknown |
+
+### Calls per pass
+
+One paginated list call per 100 open PRs, plus `gh api user` once at the start and every `CONFLICT_VIEWER_EVERY` passes: add 2 to a quiet repo pass. Git fetches do not count against the REST limit. All `gh` calls are GETs.
 
 ## Mentions mode
 
@@ -134,7 +192,7 @@ Written next to the other state files when observation is on (see `OBSERVE`). `w
 - `watch.json`, once at start: `v`, `kind` (`pr`, `issue`, `repo` or `mentions`), `repo`, `number` (absent for `repo` and `mentions`), `mailBox` (`repo` and `mailBox` are absent for `mentions`), `delivery`, `intervalSec`, `pid`, `startedAt` (UTC ISO time of the process start, read from `ps`); `jira`, `about`, `role` and `watchId` only when set.
 - `status.json`, after every pass, also a failed one: `v`, `ts`, `ok`, `error` (when not ok), `consecutiveFailures`, `intervalSec`, `ended` (`closed` or `merged`, set when the item closed), `exitCode` (added by an `EXIT` trap), `item` (title, url, state, draft, labels, commentCount, review, checks, mergeState, jiraStatus, jiraTitle, jiraDetected; PR and issue fill what they fetched; `commentCount` is the comments by others for a PR and all comments for an issue). A failed pass keeps the item of the last good pass. In repo mode `item` is `{title: "owner/name", url: <the repo URL>}`, on the repo's host (the Enterprise host for `HOST/OWNER/REPO`); the item links and the summary mail use that host too.
 - `events.jsonl`: one line `{ts, subject, kind, mail}` per mail sent, `mail` being the file name without `.md`.
-- Repo mode only, in `state-<repo>-repo/`: `since` (ISO time of GitHub's last seen change; absent means first pass), `base` (the same value on the first pass; an item or comment created after it is new), `items` (one line per item seen: `<pr|issue> <number> <OPEN|CLOSED|MERGED> <head7 or ->`; all open items and the 500 most recently changed closed ones), `seen` (one line `<issue|inline|review> <id>` per comment or review already mailed; the last 5000), `pending` (PR numbers that were over `REPO_MAX_ITEMS`).
+- Repo mode only, in `state-<repo>-repo/`: `since` (ISO time of GitHub's last seen change; absent means first pass), `base` (the same value on the first pass; an item or comment created after it is new), `items` (one line per item seen: `<pr|issue> <number> <OPEN|CLOSED|MERGED> <head7 or ->`; all open items and the 500 most recently changed closed ones), `seen` (one line `<issue|inline|review> <id>` per comment or review already mailed; the last 5000), `pending` (PR numbers that were over `REPO_MAX_ITEMS`). With `CONFLICT_CHECK=1` also `mirror.git/`, `conflicts.json`, `overlap/` and `conflicts/` (see "Conflict check").
 
 ## Mail protocol (a dependency)
 

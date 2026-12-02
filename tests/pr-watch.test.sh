@@ -1,6 +1,10 @@
 #!/bin/bash
 # Offline test for pr-watch.sh with a stub gh. Run: bash tests/pr-watch.test.sh
 S="$(cd "$(dirname "$0")/.." && pwd)/plugins/self-directed/skills/orchestrate/scripts/pr-watch.sh"
+gv=$(git --version 2>/dev/null)
+if [[ $gv =~ ([0-9]+)\.([0-9]+) ]] && { [ "${BASH_REMATCH[1]}" -gt 2 ] || { [ "${BASH_REMATCH[1]}" -eq 2 ] && [ "${BASH_REMATCH[2]}" -ge 38 ]; }; }; then :; else
+  echo "SKIP: the conflict tests need git 2.38 or newer (found: ${gv:-no git}); nothing was tested"; exit 3
+fi
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; fails=0
 cat > "$T/gh" <<'STUB'
 #!/bin/bash
@@ -362,5 +366,170 @@ fresh; jgo GH_PR_TITLE="$(printf 'line1\n"q" $(touch /tmp/pwned) `id` lower-1 ar
 check "detect: a hostile title only ever reaches the Jira script as the validated key (every logged call is a fixed path)" '[ "$(cat "$SD/jira-detected")" = ARS-5 ] && ! grep -qvE "^get /rest/api/3/issue/[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,6}(\?fields=summary|/comment\?orderBy=created&maxResults=100|\?fields=status,summary)$" "$T/jira.log" && [ ! -e /tmp/pwned ]'
 fresh; go ISSUE=7 JIRA_DETECT=1 JIRA_API_SCRIPT="$J" GH_PR_TITLE='ARS-1'; check "detect: issue mode ignores JIRA_DETECT" '[ $rc -eq 0 ] && [ ! -s "$T/jira.log" ] && [ ! -e "$ID/jira-detected" ]'
 fx; fresh; pass JIRA_DETECT=1 JIRA_API_SCRIPT="$J"; check "detect: repo mode ignores JIRA_DETECT" '[ $rc -eq 0 ] && [ ! -s "$T/jira.log" ]'
+
+# --- conflict check (CONFLICT_CHECK=1): real git on local temp repos, stub gh (tests/stubs/pulls-fixtures) ---
+. "$K/stubs/pulls-fixtures/lib.sh"
+GREAL=$(command -v git); DUREAL=$(command -v du); PD="$T/pf"; RD="$T/state/state-o_r-repo"; CDIR="$RD/conflicts"
+mkdir -p "$T/shim" "$T/bin2"; cp "$K/stubs/git-old" "$T/shim/git"
+printf '#!/bin/bash\necho du >> "$GIT_LOG"\nexec "%s" "$@"\n' "$DUREAL" > "$T/shim/du"; chmod +x "$T/shim/du"
+printf '#!/bin/bash\nc=$(( $(cat "$SLEEPN" 2>/dev/null || echo 0) + 1 )); echo $c > "$SLEEPN"\n[ $c -lt "$SLEEPMAX" ] && exit 0\ntouch "$SLEEPN.stop"; exec /bin/sleep 30\n' > "$T/bin2/sleep"; chmod +x "$T/bin2/sleep"
+SPAWNED=""
+gkill() { # pid: signals only a process this test spawned (never pid <= 1, a group or an unknown pid)
+  case "$1" in ''|*[!0-9]*) echo "gkill: not a pid: '$1'" >&2; return 1;; esac
+  [ "$1" -gt 1 ] || { echo "gkill: refusing pid $1" >&2; return 1; }
+  case " $SPAWNED " in *" $1 "*) ;; *) echo "gkill: pid $1 was not spawned by this test" >&2; return 1;; esac
+  pkill -P "$1" 2>/dev/null; kill "$1" 2>/dev/null; return 0
+}
+cinit() { pf_init "$PD"; cp -R "$RF/base/." "$PD/"; }
+cgo() { (cd "$T/cwd" && perl -e 'alarm 120; exec @ARGV' env GH="$G" GH_LOG="$T/gh.log" REPO=o/r ONCE=1 ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" REPO_WATCH=1 GH_FIXTURES="$PD" \
+    CONFLICT_CHECK=1 CONFLICT_REMOTE="$PD/origin.git" PATH="$T/shim:$PATH" GIT_REAL="$GREAL" GIT_LOG="$T/git.log" "$@" bash "$S" 2>"$T/err" >"$T/out"); rc=$?
+  nmail=$(find "$T/box/wake" -type f 2>/dev/null | wc -l | tr -d ' '); ncalls=0; [ -f "$T/gh.log" ] && ncalls=$(wc -l < "$T/gh.log" | tr -d ' '); return 0; }
+cpass() { rm -f "$T/gh.log" "$T/gh.log.method" "$T/git.log" "$T/git.log.args"; cgo "$@"; [ -f "$T/gh.log.method" ] && cat "$T/gh.log.method" >> "$T/cmethods"; return 0; }
+loopn() { # passes, env...: one process that runs that many passes (a sleep stub holds it after the last), then is stopped
+  local n=$1 i; shift; rm -f "$T/gh.log" "$T/gh.log.method" "$T/git.log" "$T/git.log.args" "$T/sleepn" "$T/sleepn.stop"
+  ( cd "$T/cwd" && exec env GH="$G" GH_LOG="$T/gh.log" REPO=o/r ME=me MAIL_BOX="$T/box" STATE_DIR="$T/state" REPO_WATCH=1 GH_FIXTURES="$PD" INTERVAL=1 SLEEPN="$T/sleepn" SLEEPMAX=$n \
+      CONFLICT_CHECK=1 CONFLICT_REMOTE="$PD/origin.git" PATH="$T/bin2:$T/shim:$PATH" GIT_REAL="$GREAL" GIT_LOG="$T/git.log" "$@" bash "$S" >/dev/null 2>&1 ) & BG=$!
+  SPAWNED="$SPAWNED $BG"
+  for i in $(seq 1 200); do [ -f "$T/sleepn.stop" ] && break; sleep 0.25; done
+  gkill "$BG"; wait "$BG" 2>/dev/null; [ -f "$T/gh.log.method" ] && cat "$T/gh.log.method" >> "$T/cmethods"; return 0
+}
+cj() { jq -r "$1" "$RD/conflicts.json" 2>/dev/null; }
+nlog() { grep -c -- "$1" "$T/git.log" 2>/dev/null; }
+: > "$T/cmethods"; mkdir -p "$T/cwd"
+
+# validation and the unset case
+for bad in 2 yes 0 true; do fresh; cinit; cpass CONFLICT_CHECK=$bad; check "CONFLICT_CHECK=$bad exits 2" '[ $rc -eq 2 ] && grep -q CONFLICT_CHECK "$T/err" && [ ! -e "$RD/conflicts.json" ]'; done
+fresh; cinit; cpass CONFLICT_CHECK=1 REPO_WATCH= PR=1; check "CONFLICT_CHECK=1 without REPO_WATCH exits 2 with a message" '[ $rc -eq 2 ] && grep -q "CONFLICT_CHECK needs REPO_WATCH=1" "$T/err"'
+fresh; cinit; cpass CONFLICT_CHECK=1 REPO_WATCH= ISSUE=7; check "CONFLICT_CHECK=1 in issue mode exits 2" '[ $rc -eq 2 ]'
+fresh; cinit; cpass CONFLICT_CHECK= CONFLICT_OVERLAP=1; check "CONFLICT_OVERLAP=1 without CONFLICT_CHECK exits 2" '[ $rc -eq 2 ] && grep -q "CONFLICT_OVERLAP needs CONFLICT_CHECK=1" "$T/err"'
+fresh; cinit; cpass CONFLICT_OVERLAP=2; check "CONFLICT_OVERLAP=2 exits 2" '[ $rc -eq 2 ] && grep -q CONFLICT_OVERLAP "$T/err"'
+for v in CONFLICT_MAX_PRS CONFLICT_PAIRS_PER_PASS CONFLICT_MIRROR_MAX_MB CONFLICT_FETCH_TIMEOUT CONFLICT_DIFF_MAX CONFLICT_VIEWER_EVERY CONFLICT_GC_EVERY; do
+  for bad in 0 abc -1 1.5; do fresh; cinit; cpass "$v=$bad"; check "$v=$bad exits 2" '[ $rc -eq 2 ] && grep -q "$v" "$T/err"'; done; done
+fresh; cinit; cpass CONFLICT_REMOTE=rel/path; check "relative CONFLICT_REMOTE exits 2" '[ $rc -eq 2 ] && grep -q CONFLICT_REMOTE "$T/err"'
+fresh; cinit; cpass CONFLICT_CHECK= CONFLICT_REMOTE="$T/none" CONFLICT_MAX_PRS=abc; check "unset: the tunables are not even validated and no call is added (calls: $ncalls)" '[ $rc -eq 0 ] && [ $ncalls -eq 1 ]'
+check "unset: no conflicts.json, mirror, overlap folder or conflicts folder; git never called" '[ ! -e "$RD/conflicts.json" ] && [ ! -e "$RD/mirror.git" ] && [ ! -e "$RD/overlap" ] && [ ! -e "$CDIR" ] && [ ! -e "$T/git.log" ]'
+cpass CONFLICT_CHECK=; check "unset: a second pass adds no call either (no pulls list, no viewer)" '! grep -q "pulls?state=open" "$T/gh.log" && ! grep -q "^api user" "$T/gh.log" && [ ! -e "$CDIR" ]'
+
+# a conflicting pair, a disjoint pair, an overlapping pair
+cinit; pf_pr "$PD" 1 main f.txt 3 AAA Alice; pf_pr "$PD" 2 main f.txt 3 BBB Bob; fresh; cpass
+check "conflict: two PRs editing the same line give a conflict pair naming the file" '[ $rc -eq 0 ] && [ "$(cj ".ok")" = true ] && [ "$(cj ".pairs|length")" = 1 ] && [ "$(cj ".pairs[0]|[.a,.b,.kind,(.files|join(\",\"))]|join(\" \")")" = "1 2 conflict f.txt" ]'
+check "conflict: the pair has both full heads and an ISO time; counts say 1 checked, 0 queued, 0 skipped" 'jq -e ".v==1 and (.ts|test(\"^[0-9]{4}-\")) and (.pairs[0].aHead|test(\"^[0-9a-f]{40}$\")) and (.pairs[0].bHead|test(\"^[0-9a-f]{40}$\")) and (.pairs[0].at|test(\"Z$\")) and .checked==1 and .queued==0 and .skippedPrs==0 and (.git|test(\"^2\\\\.\"))" "$RD/conflicts.json" >/dev/null'
+check "conflict: prs lists both PRs with base and author; viewer is recorded; mirrorBytes is positive" '[ "$(cj "[.prs[]|\"\(.n):\(.base):\(.author)\"]|sort|join(\",\")")" = "1:main:Alice,2:main:Bob" ] && [ "$(cj .viewer)" = me ] && [ "$(cj .mirrorBytes)" -gt 0 ]'
+check "conflict: a repo pass costs one extra pulls list and one viewer call (calls: $ncalls)" '[ $ncalls -eq 3 ] && grep -q "repos/o/r/pulls?state=open&per_page=100" "$T/gh.log" && grep -q "^api user" "$T/gh.log"'
+check "conflict: files only under STATE: mirror.git is bare, nothing is checked out, the working directory is empty" '[ -f "$RD/mirror.git/HEAD" ] && [ ! -e "$RD/mirror.git/.git" ] && [ -z "$(ls -A "$T/cwd")" ]'
+cinit; pf_pr "$PD" 1 main g.txt 1 X; pf_pr "$PD" 2 main k.txt 0 Y; fresh; cpass CONFLICT_OVERLAP=1
+check "disjoint: two PRs touching different files merge clean, are not listed, and count as checked" '[ "$(cj ".pairs|length")" = 0 ] && [ "$(cj .checked)" = 1 ] && [ "$(cj .queued)" = 0 ] && { [ ! -d "$RD/overlap" ] || [ -z "$(ls -A "$RD/overlap")" ]; }'
+cinit; pf_pr "$PD" 1 main f.txt 2 AAA; pf_pr "$PD" 2 main f.txt 8 BBB; fresh; cpass
+check "overlap off: two PRs editing different lines of one file are a clean pair, not listed" '[ "$(cj ".pairs|length")" = 0 ] && [ "$(cj .checked)" = 1 ] && [ ! -d "$RD/overlap" ]'
+cpass CONFLICT_OVERLAP=1
+H1=$(git -C "$PD/origin.git" rev-parse refs/pull/1/head); H2=$(git -C "$PD/origin.git" rev-parse refs/pull/2/head); OF="$RD/overlap/1-2-${H1:0:7}-${H2:0:7}.json"
+check "overlap on (after off): the clean pair is rechecked and listed as overlap with the shared file" '[ "$(cj ".pairs|length")" = 1 ] && [ "$(cj ".pairs[0]|[.kind,(.files|join(\",\"))]|join(\" \")")" = "overlap f.txt" ] && [ "$(cj .checked)" = 1 ]'
+check "overlap file: v 1, files, both sides with number, head, title, body, a diff of the shared file only, truncated false" '[ -f "$OF" ] && jq -e --arg h1 "$H1" --arg h2 "$H2" ".v==1 and .files==[\"f.txt\"] and .a.n==1 and .b.n==2 and .a.head==\$h1 and .b.head==\$h2 and .a.title==\"PR 1\" and .a.body==\"body of 1\" and (.a.diff|test(\"\\\\+AAA\")) and (.a.diff|test(\"BBB\")|not) and (.b.diff|test(\"\\\\+BBB\")) and .a.truncated==false and .b.truncated==false" "$OF" >/dev/null'
+check "overlap: every diff call carries --no-ext-diff and --no-textconv, nothing is checked out (diff calls: $(nlog ' diff '))" '[ $(nlog " diff ") -ge 4 ] && [ $(grep " diff " "$T/git.log" | grep -c -- "--no-textconv") -eq $(nlog " diff ") ] && [ $(grep " diff " "$T/git.log" | grep -c -- "--no-ext-diff") -eq $(nlog " diff ") ] && [ $(grep " merge-tree " "$T/git.log" | grep -c -- "--write-tree") -eq $(nlog merge-tree) ] && ! grep -qE " (checkout|worktree|read-tree|reset|clone) " "$T/git.log"'
+cpass CONFLICT_OVERLAP=1; check "overlap: an unchanged second pass keeps the file and rechecks nothing" '[ -f "$OF" ] && [ $(nlog merge-tree) -eq 0 ] && [ $(nlog " fetch ") -eq 0 ]'
+cpass; check "overlap switched off again: the pair is dropped from the file and the overlap file is pruned" '[ "$(cj ".pairs|length")" = 0 ] && [ ! -e "$OF" ]'
+cpass CONFLICT_OVERLAP=1 CONFLICT_DIFF_MAX=10
+check "overlap: with the file gone the pair is rechecked; a diff over CONFLICT_DIFF_MAX is cut to it and truncated is true on both sides" '[ -f "$OF" ] && [ "$(jq -r ".a.diff|length" "$OF")" -le 10 ] && [ "$(jq -r ".a.diff|length" "$OF")" -gt 0 ] && jq -e ".a.truncated==true and .b.truncated==true" "$OF" >/dev/null'
+
+# same-base filter
+cinit; pf_branch "$PD" dev; pf_pr "$PD" 1 main f.txt 3 AAA; pf_pr "$PD" 2 dev f.txt 3 BBB; pf_pr "$PD" 3 main f.txt 3 CCC; fresh; cpass
+check "same base: only PRs on one base are paired (1 and 3 conflict; 2 on dev is compared with neither)" '[ "$(cj ".pairs|map(\"\(.a)-\(.b)\")|join(\",\")")" = "1-3" ] && [ "$(cj .checked)" = 1 ] && [ $(nlog merge-tree) -eq 1 ] && [ "$(cj ".prs|length")" = 3 ]'
+check "same base: only the base of the pairs being checked is fetched (refs/base/main; dev has no pair)" '[ "$(git -C "$RD/mirror.git" for-each-ref --format="%(refname)" refs/base | tr "\n" " ")" = "refs/base/main " ]'
+
+# only the pairs of a changed PR are rechecked; a restart with nothing new does no git work
+cinit; pf_pr "$PD" 1 main g.txt 1 X; pf_pr "$PD" 2 main h.txt 1 Y; pf_pr "$PD" 3 main k.txt 0 Z; fresh; cpass
+check "recheck: the first pass trial-merges all 3 pairs (merge-tree calls: $(nlog merge-tree))" '[ $(nlog merge-tree) -eq 3 ] && [ "$(wc -l < "$CDIR/pairs" | tr -d " ")" = 3 ]'
+cpass; check "stale-state restart with an unchanged set: no fetch, no merge-tree, still 3 checked" '[ $(nlog " fetch ") -eq 0 ] && [ $(nlog merge-tree) -eq 0 ] && [ "$(cj .checked)" = 3 ]'
+pf_push "$PD" 3 k.txt 0 ZZ; H3=$(git -C "$PD/origin.git" rev-parse refs/pull/3/head); cpass
+check "recheck: a new commit on PR 3 rechecks only its two pairs; the pairs file keeps all 3 and carries the new head" '[ $(nlog merge-tree) -eq 2 ] && [ "$(wc -l < "$CDIR/pairs" | tr -d " ")" = 3 ] && [ "$(cj .checked)" = 3 ] && ! grep merge-tree "$T/git.log" | grep -q "refs/pr/1 refs/pr/2" && [ "$(jq -s "map(select(.a==3 or .b==3)|(.aHead,.bHead)|select(.==\"$H3\"))|length" "$CDIR/pairs")" = 2 ]'
+cinit; pf_pr "$PD" 1 main f.txt 3 AAA; pf_pr "$PD" 2 main f.txt 3 BBB; fresh; cpass; pf_pr "$PD" 1 main f.txt 3 AAA2; cpass
+check "recheck: a force-pushed head replaces the pair's head and the conflict is still listed (merge-tree calls: $(nlog merge-tree))" '[ "$(cj ".pairs|length")" = 1 ] && [ "$(cj ".pairs[0].aHead")" = "$(git -C "$PD/origin.git" rev-parse refs/pull/1/head)" ] && [ $(nlog merge-tree) -eq 1 ]'
+
+# closed PR, stale refs, disk (B2)
+cinit; pf_big "$PD" 1 main 3; pf_pr "$PD" 2 main g.txt 1 X; pf_pr "$PD" 3 main h.txt 1 Y; fresh; cpass
+B1=$(git -C "$PD/origin.git" rev-parse refs/pull/1/head); SZ1=$(du -sk "$RD/mirror.git" | cut -f1)
+check "disk: with a 3 MB PR open the mirror holds its objects (du $SZ1 KB) and refs/pr/1..3" '[ "$SZ1" -gt 2500 ] && git -C "$RD/mirror.git" cat-file -e "$B1" && [ "$(git -C "$RD/mirror.git" for-each-ref refs/pr | wc -l | tr -d " ")" = 3 ]'
+pf_close "$PD" 1; cpass
+check "closed PR: refs/pr/1 is deleted and its pairs leave conflicts.json, pairs and prs" '! git -C "$RD/mirror.git" show-ref --verify -q refs/pr/1 && [ "$(git -C "$RD/mirror.git" for-each-ref refs/pr | wc -l | tr -d " ")" = 2 ] && [ "$(cj ".prs|length")" = 2 ] && [ "$(cj .checked)" = 1 ] && ! grep -q "^1 " "$CDIR/prs" && ! grep -q "\"a\":1" "$CDIR/pairs"'
+check "closed PR: without a gc pass its objects are still there (the ref went, the space did not yet)" 'git -C "$RD/mirror.git" cat-file -e "$B1"'
+cpass CONFLICT_GC_EVERY=1; SZ2=$(du -sk "$RD/mirror.git" | cut -f1)
+check "closed PR: after gc --prune=now its unique objects are gone and mirror.git shrinks ($SZ1 KB to $SZ2 KB)" '! git -C "$RD/mirror.git" cat-file -e "$B1" 2>/dev/null && [ "$SZ2" -lt "$SZ1" ] && [ "$SZ2" -lt 500 ] && [ $(nlog " gc ") -ge 1 ]'
+cinit; pf_branch "$PD" dev; pf_branch "$PD" rel/1; pf_pr "$PD" 1 main g.txt 1 X; pf_pr "$PD" 6 main k.txt 0 V; pf_pr "$PD" 2 dev g.txt 1 Y; pf_pr "$PD" 3 dev h.txt 1 Z; pf_pr "$PD" 4 rel/1 h.txt 1 W; pf_pr "$PD" 5 rel/1 g.txt 1 U; fresh; cpass
+check "base refs: refs/base/* for every base in use, a slash encoded as %2F" '[ "$(git -C "$RD/mirror.git" for-each-ref --format="%(refname)" refs/base | tr "\n" " ")" = "refs/base/dev refs/base/main refs/base/rel%2F1 " ]'
+pf_close "$PD" 2; pf_close "$PD" 3; pf_close "$PD" 4; pf_close "$PD" 5; cpass
+check "base refs: refs/base/dev and refs/base/rel%2F1 are deleted once no open PR uses them" '[ "$(git -C "$RD/mirror.git" for-each-ref --format="%(refname)" refs/base | tr "\n" " ")" = "refs/base/main " ]'
+cinit; pf_big "$PD" 1 main 3; pf_pr "$PD" 2 main g.txt 1 X; fresh; cpass; pf_close "$PD" 1; cpass CONFLICT_MIRROR_MAX_MB=2
+check "cap: over the cap with a closed PR present, the gc brings the mirror under it and the pass is ok:true with no Off/On (bytes $(cj .mirrorBytes))" '[ "$(cj .ok)" = true ] && [ "$(cj .mirrorBytes)" -lt 2097152 ] && [ $(nlog " gc ") -ge 1 ]'
+cinit; pf_big "$PD" 1 main 3; pf_pr "$PD" 2 main g.txt 1 X; fresh; cpass CONFLICT_MIRROR_MAX_MB=2
+check "cap: truly over the cap (the 3 MB PR is open) is ok:false with the reason after a gc and a re-read; the repo pass still succeeds" '[ $rc -eq 0 ] && [ "$(cj .ok)" = false ] && [ "$(cj .error)" = "mirror over 2 MB" ] && [ $(nlog " gc ") -ge 1 ]'
+cpass CONFLICT_MIRROR_MAX_MB=2; check "cap: it stays ok:false on the next pass (it retries cleanup and size each time)" '[ "$(cj .ok)" = false ] && [ "$(cj .error)" = "mirror over 2 MB" ]'
+cpass CONFLICT_MIRROR_MAX_MB=2000; check "cap: with the cap raised the next pass is ok:true and the pair is checked (no restart)" '[ "$(cj .ok)" = true ] && [ "$(cj .checked)" = 1 ] && [ "$(cj .error)" = null ]'
+cinit; pf_many "$PD" 60 main; fresh; cpass
+check "PR cap: 60 open PRs keep the 50 most recently updated and count 10 as skipped" '[ "$(cj ".prs|length")" = 50 ] && [ "$(cj .skippedPrs)" = 10 ] && [ "$(cj ".prs[0].n")" = 60 ]'
+MAXB=$(grep " fetch " "$T/git.log" | awk '{n=gsub(/refs\/pull\//,"x"); if(n>m)m=n} END{print m+0}')
+DUOK=$(awk '/ fetch /{if(f&&!d)bad=1; f=1; d=0} /^du$/{if(f)d=1} END{print (bad||!d)?"bad":"ok"}' "$T/git.log")
+check "batches: 50 PR heads are fetched in 5 batches of at most 10 PR refs (fetch calls: $(nlog ' fetch '), largest batch $MAXB)" '[ $(nlog " fetch ") -eq 5 ] && [ "$MAXB" -le 10 ] && [ "$MAXB" -ge 1 ]'
+check "batches: a size check (du) follows every fetch before the next one ($DUOK)" '[ "$DUOK" = ok ]'
+check "pair cap: 1225 pairs, 50 checked in the first pass and 1175 queued (merge-tree calls $(nlog merge-tree))" '[ "$(cj .checked)" = 50 ] && [ "$(cj .queued)" = 1175 ] && [ $(nlog merge-tree) -eq 50 ]'
+cinit; pf_many "$PD" 6 main; fresh; cpass CONFLICT_PAIRS_PER_PASS=4; c1=$(cj .checked)/$(cj .queued)/$(nlog merge-tree); cpass CONFLICT_PAIRS_PER_PASS=4; c2=$(cj .checked)/$(cj .queued)/$(nlog merge-tree)
+cpass CONFLICT_PAIRS_PER_PASS=4; c3=$(cj .checked)/$(cj .queued)/$(nlog merge-tree); cpass CONFLICT_PAIRS_PER_PASS=4; c4=$(cj .checked)/$(cj .queued)/$(nlog merge-tree); cpass CONFLICT_PAIRS_PER_PASS=4; c5=$(cj .checked)/$(cj .queued)/$(nlog merge-tree)
+check "pair cap: 15 pairs at 4 a pass are queued and drained over passes (checked/queued/merge-tree: $c1 $c2 $c3 $c4 $c5)" '[ "$c1" = 4/11/4 ] && [ "$c2" = 8/7/4 ] && [ "$c3" = 12/3/4 ] && [ "$c4" = 15/0/3 ] && [ "$c5" = 15/0/0 ] && [ -z "$(tr -d "\n" < "$CDIR/queue")" ]'
+fresh; cpass CONFLICT_MAX_PRS=5; check "PR cap: CONFLICT_MAX_PRS=5 of 6 open PRs keeps 5 and counts 1 skipped" '[ "$(cj ".prs|length")" = 5 ] && [ "$(cj .skippedPrs)" = 1 ] && [ "$(cj .checked)" = 10 ]'
+
+# author, viewer, drafts (B3)
+cinit; pf_pr "$PD" 1 main f.txt 3 AAA "dependabot[bot]" draft; pf_pr "$PD" 2 main f.txt 3 BBB "-x"; pf_pr "$PD" 3 main g.txt 1 C "$(printf 'a\nb')"; pf_pr "$PD" 4 main h.txt 1 D "$(printf 'a%.0s' $(seq 1 40))"; pf_pr "$PD" 5 main k.txt 0 E "Dev-1"; fresh; cpass
+check "author: a [bot] login and Dev-1 are kept; -x, a newline and 40 characters are dropped" '[ "$(cj "[.prs[]|select(.author!=null)|.n]|sort|join(\",\")")" = "1,5" ] && [ "$(cj ".prs[]|select(.n==1)|.author")" = "dependabot[bot]" ] && [ "$(cj ".prs|length")" = 5 ]'
+check "draft: a draft pair is checked and listed; draft:true is only on the draft PR" '[ "$(cj ".pairs|map(\"\(.a)-\(.b)\")|join(\",\")")" = "1-2" ] && [ "$(cj "[.prs[]|select(.draft==true)|.n]|join(\",\")")" = 1 ]'
+for v in "-x" "$(printf 'a\nb')" "$(printf 'a%.0s' $(seq 1 40))" "a b"; do fresh; cpass GH_VIEWER="$v"; check "viewer: an invalid login is not recorded ($(printf '%s' "$v" | tr -c '[:print:]' '?'))" '[ "$(cj .ok)" = true ] && [ "$(cj ".viewer")" = null ]'; done
+fresh; cpass GH_VIEWER='ci[bot]'; check "viewer: ci[bot] is accepted" '[ "$(cj .viewer)" = "ci[bot]" ]'
+fresh; cpass; cpass GH_FAIL=viewer; check "viewer: a failing gh api user keeps the last viewer and does not fail the pass" '[ $rc -eq 0 ] && [ "$(cj .viewer)" = me ] && [ "$(cj .ok)" = true ] && grep -q "^api user" "$T/gh.log"'
+fresh; cpass GH_FAIL=viewer; check "viewer: failing from the start leaves it out and the pass still works" '[ $rc -eq 0 ] && [ "$(cj .viewer)" = null ] && [ "$(cj .ok)" = true ]'
+cinit; pf_pr "$PD" 1 main f.txt 3 AAA; pf_pr "$PD" 2 main f.txt 3 BBB; fresh; loopn 5 CONFLICT_VIEWER_EVERY=2
+check "viewer: gh api user is called at the start and every 2nd pass of one process (calls: $(grep -c '^api user' "$T/gh.log"), 5 passes)" '[ $(grep -c "^api user" "$T/gh.log") -eq 3 ]'
+fresh; loopn 7 CONFLICT_GC_EVERY=3
+check "gc: git gc --prune=now runs every CONFLICT_GC_EVERY passes (calls: $(nlog ' gc '), 7 passes)" '[ $(nlog " gc ") -eq 2 ]'
+
+# git too old or missing: ok:false, the repo mail still goes out
+cinit; fresh; cpass CONFLICT_CHECK=; cp -R "$RF/new/." "$PD/"; cpass GIT_FAKE_VERSION=2.30.0
+check "old git: conflicts.json is ok:false 'needs git 2.38 or newer' with the version, and no mirror or fetch" '[ "$(cj .ok)" = false ] && [ "$(cj .error)" = "needs git 2.38 or newer" ] && [ "$(cj .git)" = 2.30.0 ] && [ ! -e "$RD/mirror.git" ] && [ $(nlog " fetch ") -eq 0 ] && [ $(nlog merge-tree) -eq 0 ]'
+check "old git: the repo watch carries on: exit 0 and the repo mails are sent (mails: $nmail)" '[ $rc -eq 0 ] && [ $nmail -ge 1 ]'
+cpass GIT_FAKE_VERSION=none; check "no git: the same ok:false, exit 0" '[ $rc -eq 0 ] && [ "$(cj .error)" = "needs git 2.38 or newer" ]'
+cpass GIT_FAKE_VERSION=2.37.9; check "git 2.37.9 is too old" '[ "$(cj .ok)" = false ]'
+cpass GIT_FAKE_VERSION=2.38.0; check "git 2.38.0 is accepted" '[ "$(cj .ok)" = true ]'
+cpass GIT_FAKE_VERSION=3.0.1; check "git 3.0.1 is accepted" '[ "$(cj .ok)" = true ]'
+
+# failures never fail the repo pass and keep the old pairs
+cinit; pf_pr "$PD" 1 main f.txt 3 AAA; pf_pr "$PD" 2 main f.txt 3 BBB; fresh; cpass; pf_pr "$PD" 3 main k.txt 0 C; cpass CONFLICT_REMOTE="$T/nowhere.git"
+check "fetch failure: ok:false 'fetch failed...', exit 0, the old pair stays, conflicts/prs is not advanced so it is retried" '[ $rc -eq 0 ] && [ "$(cj .ok)" = false ] && [[ "$(cj .error)" == "fetch failed"* ]] && [ "$(cj ".pairs|length")" = 1 ] && ! grep -q "^3 " "$CDIR/prs"'
+cpass; check "fetch failure: the next good pass catches up with PR 3" '[ "$(cj .ok)" = true ] && [ "$(cj .checked)" = 3 ] && grep -q "^3 " "$CDIR/prs"'
+cpass GH_FAIL=openpulls; check "pulls list failure: ok:false, exit 0, one stderr line, no git work" '[ $rc -eq 0 ] && [ "$(cj .error)" = "gh api pulls failed" ] && grep -q "conflict check" "$T/err" && [ $(nlog " fetch ") -eq 0 ] && [ $(nlog merge-tree) -eq 0 ]'
+cpass; check "pulls list failure: the next pass is ok again" '[ "$(cj .ok)" = true ]'
+
+# hostile values from GitHub never reach git or the file system
+cinit; pf_hostile_base "$PD"; pf_pr "$PD" 1 main f.txt 3 AAA; pf_pr "$PD" 2 main f.txt 3 BBB
+S1=$(git -C "$PD/origin.git" rev-parse refs/pull/1/head); hn=100
+for hb in '-evil' 'a..b' "$(printf 'x\ny')" "c$(printf '\001')d" 'q;touch pwn' 'r:s' '/lead' 'trail/' 'a//b' 'z.lock' '.dot' 'sp ace' "$(printf 'b%.0s' $(seq 1 101))"; do
+  hn=$((hn+1)); jq --arg b "$hb" --arg s "$S1" --argjson n "$hn" '. + [{number:$n,title:"h",state:"open",draft:false,updated_at:"2026-02-01T10:59:00Z",user:{login:"dev"},head:{sha:$s},base:{ref:$b}}]' "$PD/open-pulls.json" > "$PD/o.tmp" && mv "$PD/o.tmp" "$PD/open-pulls.json"; done
+jq '. + [{number:90,title:"bad sha",state:"open",draft:false,updated_at:"2026-02-01T10:59:00Z",user:{login:"dev"},head:{sha:"-rf"},base:{ref:"main"}},{number:"91",title:"str num",head:{sha:"'$S1'"},base:{ref:"main"}},{number:-5,head:{sha:"'$S1'"},base:{ref:"main"}}]' "$PD/open-pulls.json" > "$PD/o.tmp" && mv "$PD/o.tmp" "$PD/open-pulls.json"
+fresh; : > "$T/cwd/.keep"; ORIG=$(find "$PD/origin.git" | sort | cksum); cpass
+check "hostile: every PR with a bad base ref (dash, .., newline, control, ;, :, //, .lock, space, 101 chars) or a bad head or number is dropped; the two real PRs remain" '[ $rc -eq 0 ] && [ "$(cj "[.prs[].n]|sort|join(\",\")")" = "1,2" ] && [ "$(cj ".pairs|length")" = 1 ]'
+check "hostile: none of the hostile values reaches git (argument log), no argument has a control character, every dash argument is one of our own flags" '! grep -q "evil\|touch\|a\.\.b\|lock\|\.dot\|trail" "$T/git.log" && perl -0777 -e "for (split /\\0/, <STDIN>) { s/\\A\\n//; exit 1 if /[\\x00-\\x1f\\x7f]/ }" < "$T/git.log.args" && ! tr "\\0" "\\n" < "$T/git.log.args" | grep "^-" | grep -qvE "^(-c|-C|-d|-z|-U5|--|--[a-z0-9-]+(=.*)?)\$"'
+check "hostile: nothing is created outside STATE (cwd holds only .keep, the origin is untouched, no file is named after a hostile value)" '[ "$(ls -A "$T/cwd")" = .keep ] && [ "$(find "$PD/origin.git" | sort | cksum)" = "$ORIG" ] && [ -z "$(find "$T" -not -path "$PD/*" \( -name "*evil*" -o -name "pwn" -o -name "a..b*" \) 2>/dev/null)" ]'
+cinit; pf_hostile_base "$PD"; for n in 1 2; do pf_w "$PD" fetch -q "$PD/origin.git" "+refs/heads/main:refs/remotes/o/main"; pf_w "$PD" checkout -q --detach refs/remotes/o/main
+  for f in f.txt -d.txt a..b.txt "nl
+x.txt" "ctl$(printf '\001').txt"; do pf_edit "$PD" "$f" 5 "T$n"; done
+  pf_commit "$PD" $n main; pf_entry "$PD" $n main dev false; done
+fresh; cpass
+check "hostile file names: conflicting files with a leading dash, .., a newline or a control character are dropped from the list; f.txt stays" '[ "$(cj ".pairs[0].files|join(\",\")")" = f.txt ] && [ "$(cj .ok)" = true ]'
+cinit; pf_hostile_base "$PD"; for n in 1 2; do pf_w "$PD" fetch -q "$PD/origin.git" "+refs/heads/main:refs/remotes/o/main"; pf_w "$PD" checkout -q --detach refs/remotes/o/main
+  for f in f.txt -d.txt a..b.txt "nl
+x.txt" "ctl$(printf '\001').txt"; do if [ $n = 1 ]; then pf_edit "$PD" "$f" 2 "AAA$n"; else pf_edit "$PD" "$f" 8 "BBB$n"; fi; done
+  pf_commit "$PD" $n main; pf_entry "$PD" $n main dev false; done
+fresh; cpass CONFLICT_OVERLAP=1
+check "hostile file names: shared files with hostile names are dropped from overlap pairs and never become an argument to git" '[ "$(cj ".pairs[0]|[.kind,(.files|join(\",\"))]|join(\" \")")" = "overlap f.txt" ] && ! grep -q -- "-d.txt\|a\.\.b\|ctl" "$T/git.log" && [ "$(jq -r ".files|join(\",\")" "$RD"/overlap/1-2-*.json)" = f.txt ]'
+
+# read-only, and the guarded kill
+check "read-only: every gh call of the conflict tests is a GET (the log has $(wc -l < "$T/cmethods" | tr -d ' ') calls), none with -f, -F, --field, --method, -X or --input" '[ $(wc -l < "$T/cmethods" | tr -d " ") -ge 50 ] && ! grep -qv "^GET api " "$T/cmethods" && ! grep -qE " (-f|-F|--field|--raw-field|--method|-X|--input)( |\$)" "$T/cmethods"'
+check "gkill refuses pid 1, 0, -1, text and a pid the test did not spawn" '! gkill 1 2>/dev/null && ! gkill 0 2>/dev/null && ! gkill -1 2>/dev/null && ! gkill abc 2>/dev/null && ! gkill $$ 2>/dev/null'
 
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
