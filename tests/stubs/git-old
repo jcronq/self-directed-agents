@@ -1,0 +1,13 @@
+#!/bin/bash
+# Stub git for tests/pr-watch.test.sh: put it on PATH as `git`. Logs every call, then runs the real git (GIT_REAL).
+# GIT_LOG: one line per call (control characters shown as ?) and $GIT_LOG.args with each argument followed by a NUL, a call ending in a newline.
+# GIT_FAKE_VERSION: answer `git --version` with this number (or none: fail like a missing git).
+if [ -n "${GIT_LOG:-}" ]; then
+  a="$*"; echo "${a//[[:cntrl:]]/?}" >> "$GIT_LOG"
+  { for x in "$@"; do printf '%s\0' "$x"; done; printf '\n'; } >> "$GIT_LOG.args"
+fi
+if [ "${1:-}" = --version ] && [ -n "${GIT_FAKE_VERSION:-}" ]; then
+  [ "$GIT_FAKE_VERSION" = none ] && exit 127
+  echo "git version $GIT_FAKE_VERSION"; exit 0
+fi
+exec "${GIT_REAL:?GIT_REAL must name the real git}" "$@"

@@ -6,6 +6,7 @@
 # one file per page, all pages only with --paginate), issue-comments.json, pulls-comments.json, pull-<n>.json, reviews-<n>.json.
 # The list calls honour state= and since= (updated_at) and sort by updated_at, like GitHub. GH_FAIL: comma list of
 # issues, icomments, pcomments, pull, reviews to fail; GH_404: comma list like pull8,reviews8 (a 404 for that PR number); GH_DATE: the Date header of `api -i`.
+# Conflict check (CONFLICT_CHECK=1): open-pulls.json in GH_FIXTURES answers `pulls?state=open` (GH_FAIL may list openpulls, viewer); GH_VIEWER is the `api user` login (default me).
 # Mentions mode: GH_NOTIFICATIONS is a directory with notifications.json (or notifications.1.json, .2 ...: one file per page, all pages
 # only with --paginate) and orgs.json (user/orgs; absent means []). `notifications` honours since= (updated_at) and all=true (else unread only);
 # `api -i notifications` answers a Date header (GH_DATE). GH_FAIL may also list notifications, date, orgs; GH_NOTIF_BAD=1 answers text, not JSON; GH_HTTP=403 adds "(HTTP 403)" to a simulated failure.
@@ -38,6 +39,7 @@ repo_fixture() { # sets rc 0 when the call was a repo-mode call and has been ans
       if [ -f "$fx/issues.1.json" ]; then for f in "$fx"/issues.[0-9].json; do filt "$f"; case "$args" in *--paginate*) ;; *) break;; esac; done
       else filt "$fx/issues.json"; fi;;
     *"/pulls/"[0-9]*"/reviews"*) gone reviews; failing reviews; n=$(sed -n 's#.*/pulls/\([0-9]*\)/.*#\1#p' <<<"$args"); if [ -f "$fx/reviews-$n.json" ]; then cat "$fx/reviews-$n.json"; else echo '[]'; fi;;
+    *"/pulls?"*) failing openpulls; cat "$fx/open-pulls.json";;
     *"/pulls/"[0-9]*) gone pull; failing pull; n=$(sed -n 's#.*/pulls/\([0-9]*\).*#\1#p' <<<"$args"); cat "$fx/pull-$n.json";;
     *) return 1;;
   esac
@@ -60,7 +62,7 @@ notif() { # returns 0 when the call was a notifications or user/orgs call and ha
 [ -n "${GH_NOTIFICATIONS:-}" ] && case "$args" in *notifications*|*user/orgs*) notif && exit 0;; esac
 comments='[{"id":1,"user":{"login":"Rev"},"created_at":"2026-01-02T00:00:00Z","body":"question?"}]'
 case "$args" in
-  "api user"*|"api --hostname "*" user"*) echo me;;
+  "api user"*|"api --hostname "*" user"*) case ",${GH_FAIL:-}," in *",viewer,"*) echo "stub gh: simulated failure (viewer)" >&2; exit 1;; esac; echo "${GH_VIEWER:-me}";;
   *graphql*) out '{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}';;
   *issues/*/comments*) out "${GH_ISSUE_COMMENTS:-$comments}";;
   *pulls/*/comments*|*pulls/*/reviews*) out '[]';;

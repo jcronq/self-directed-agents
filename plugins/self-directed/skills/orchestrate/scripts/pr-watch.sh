@@ -1,9 +1,10 @@
 #!/bin/bash
-# pr-watch-api: 4
+# pr-watch-api: 5
 # Watches one PR, one issue (and optionally its Jira ticket) or a whole repo (REPO_WATCH=1) and turns each change into one wake mail.
+# REPO_WATCH=1 with CONFLICT_CHECK=1 also trial-merges open PR pairs in a local bare repository and writes conflicts.json (see pr-watch.md).
 # MENTIONS_WATCH=1 instead records the account's mentions, review requests and assignments (no mail, read-only).
 # Usage: MAIL_BOX=<dir> REPO=owner/name PR=123 pr-watch.sh   (or ISSUE=45, or REPO_WATCH=1; see pr-watch.md for every variable)
-# Bash 3.2 compatible (macOS default). Needs: gh (authenticated), jq, perl; python3 only when JIRA_API_SCRIPT is set.
+# Bash 3.2 compatible (macOS default). Needs: gh (authenticated), jq, perl; python3 only when JIRA_API_SCRIPT is set; git 2.38 or newer only when CONFLICT_CHECK=1.
 # A failed gh or jq call skips the whole pass: no mail, no state written, one line on stderr.
 set -u
 MENTIONS_WATCH=${MENTIONS_WATCH:-}
@@ -41,6 +42,11 @@ JIRA_META_EVERY=${JIRA_META_EVERY:-600}                    # seconds between rea
 JIRA_DETECT=${JIRA_DETECT:-}                               # 1: PR mode, no JIRA: find the ticket key in the PR title, branch or body and confirm it with JIRA_API_SCRIPT
 MENTIONS_REASONS=${MENTIONS_REASONS:-mention,review_requested,assign}; MENTIONS_SINCE=${MENTIONS_SINCE:-}   # mentions mode: notification reasons to record; ignore anything older
 REPO_MAX_MAILS=${REPO_MAX_MAILS:-20}; REPO_MAX_ITEMS=${REPO_MAX_ITEMS:-10}   # repo mode: mails per pass, changed PRs inspected per pass
+CONFLICT_CHECK=${CONFLICT_CHECK:-}; CONFLICT_OVERLAP=${CONFLICT_OVERLAP:-}   # repo mode: trial-merge open PR pairs; also list clean pairs that touch the same files
+CONFLICT_MAX_PRS=${CONFLICT_MAX_PRS:-50}; CONFLICT_PAIRS_PER_PASS=${CONFLICT_PAIRS_PER_PASS:-50}; CONFLICT_MIRROR_MAX_MB=${CONFLICT_MIRROR_MAX_MB:-2000}
+CONFLICT_FETCH_TIMEOUT=${CONFLICT_FETCH_TIMEOUT:-300}; CONFLICT_DIFF_MAX=${CONFLICT_DIFF_MAX:-60000}
+CONFLICT_VIEWER_EVERY=${CONFLICT_VIEWER_EVERY:-50}; CONFLICT_GC_EVERY=${CONFLICT_GC_EVERY:-50}   # passes between the viewer lookup and between git gc runs
+CONFLICT_REMOTE=${CONFLICT_REMOTE:-}                       # test seam: the git remote to fetch instead of https://<host>/<owner>/<repo>.git
 bad() { # value -> true when it has a leading dash, whitespace, a control character or ".."
   case "$1" in -*|*..*) return 0;; esac
   [[ $1 =~ [[:space:][:cntrl:]] ]]
@@ -62,6 +68,17 @@ elif [ "$MODE" = repo ]; then
 else
   [[ $N =~ ^[0-9]+$ ]] || { echo "pr-watch: PR and ISSUE must be digits" >&2; exit 2; }
   N=$((10#$N)); PR=$N
+fi
+case "$CONFLICT_CHECK" in ""|1) ;; *) echo "pr-watch: CONFLICT_CHECK must be 1" >&2; exit 2;; esac
+case "$CONFLICT_OVERLAP" in ""|1) ;; *) echo "pr-watch: CONFLICT_OVERLAP must be 1" >&2; exit 2;; esac
+[ -z "$CONFLICT_CHECK" ] || [ "$MODE" = repo ] || { echo "pr-watch: CONFLICT_CHECK needs REPO_WATCH=1" >&2; exit 2; }
+[ -z "$CONFLICT_OVERLAP" ] || [ -n "$CONFLICT_CHECK" ] || { echo "pr-watch: CONFLICT_OVERLAP needs CONFLICT_CHECK=1" >&2; exit 2; }
+if [ -n "$CONFLICT_CHECK" ]; then
+  for v in CONFLICT_MAX_PRS CONFLICT_PAIRS_PER_PASS CONFLICT_MIRROR_MAX_MB CONFLICT_FETCH_TIMEOUT CONFLICT_DIFF_MAX CONFLICT_VIEWER_EVERY CONFLICT_GC_EVERY; do
+    [[ ${!v} =~ ^[0-9]{1,9}$ ]] && [ $((10#${!v})) -ge 1 ] || { echo "pr-watch: $v must be digits, at least 1" >&2; exit 2; }
+    eval "$v=\$((10#\${$v}))"
+  done
+  [ -z "$CONFLICT_REMOTE" ] || { ! [[ $CONFLICT_REMOTE =~ [[:cntrl:]] ]] && [[ $CONFLICT_REMOTE == /* ]]; } || { echo "pr-watch: CONFLICT_REMOTE must be an absolute path with no control characters" >&2; exit 2; }
 fi
 [ -z "$JIRA" ] || [[ $JIRA =~ ^[A-Z][A-Z0-9_]+-[0-9]+$ ]] || { echo "pr-watch: JIRA must be a ticket key like ABC-123" >&2; exit 2; }
 [[ $INTERVAL =~ ^[0-9]+(\.[0-9]+)?$ ]] && ! [[ $INTERVAL =~ ^0+(\.0+)?$ ]] || { echo "pr-watch: INTERVAL must be a number above 0 (digits, optional fraction)" >&2; exit 2; }
@@ -437,8 +454,219 @@ repo_later() { # a later pass: what changed since the last one
   rm -rf "$W"
   return 0
 }
+# --- conflict check (CONFLICT_CHECK=1, repo mode): trial merges of open PR pairs in a bare mirror, written to conflicts.json.
+# Every failure is recorded in conflicts.json and never fails the repo pass. Nothing is checked out; git only fetches objects.
+CPASS=0; CVIEWER=""; CGITV=""; CPRS_FULL='{"prs":[],"skipped":0}'; CPRS_ALL='[]'; CPRS_OUT='[]'; CSKIP=0; CCHECKED=0; CQUEUED=0; CBYTES=""
+LOGIN_RE='^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$'
+
+CPR_JQ=$(cat <<'JQ'
+def okbase: type=="string" and length>=1 and length<=100 and test("\\A[A-Za-z0-9._/+-]+\\z")
+  and (test("\\A-|\\.\\.|//|\\A/|/\\z|\\.lock(/|\\z)|(\\A|/)\\.|\\.\\z")|not);
+def okname: type=="string" and test("\\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\\[bot\\])?\\z");
+def txt($n): if type=="string" then gsub("[[:cntrl:]]+";" ")|.[0:$n] else "" end;
+(if type=="array" then . else error("not an array") end)
+| [ .[] | select(type=="object")
+    | select((.number|type)=="number" and .number>=1 and .number<=9999999 and .number==(.number|floor))
+    | select((.head|type)=="object" and (.head.sha|type)=="string" and (.head.sha|test("\\A[0-9a-f]{40}\\z")))
+    | select((.base|type)=="object" and (.base.ref|okbase))
+    | (try .user.login catch null) as $lg
+    | {n:.number,head:.head.sha,base:.base.ref,draft:(.draft==true),author:(if ($lg|okname) then $lg else null end),
+       title:((.title // "")|txt(200)),body:((.body // "")|txt(1000)),updated:(if (.updated_at|type)=="string" then .updated_at else "" end)} ]
+| unique_by(.n) | sort_by(.updated) | reverse
+| {prs:.[0:$max],skipped:((length-$max)|if .<0 then 0 else . end)}
+JQ
+)
+
+CNEED_JQ=$(cat <<'JQ'
+def key: "\(.a)-\(.b)";
+($dirty|map({key:tostring,value:true})|from_entries) as $D
+| ($queue|to_entries|map({key:.value,value:.key})|from_entries) as $Q
+| ($have|map({key:.,value:true})|from_entries) as $H
+| ($recs|map({key:key,value:.})|from_entries) as $R
+| [ range(0;$prs|length) as $i | range($i+1;$prs|length) as $j
+    | $prs[$i] as $x | $prs[$j] as $y | select($x.base==$y.base)
+    | (if $x.n<$y.n then [$x,$y] else [$y,$x] end) as $q
+    | {a:$q[0].n,b:$q[1].n,aHead:$q[0].head,bHead:$q[1].head,base:$x.base} ] as $W
+| def sat: . as $w | $R[$w|key] as $r
+    | $r!=null and ($r.kind=="conflict" or $r.kind=="disjoint" or ($r.kind=="clean" and $ov!="1")
+        or ($r.kind=="overlap" and ($ov!="1" or ($H["\($w.a)-\($w.b)-\($w.aHead[0:7])-\($w.bHead[0:7])"]==true))));
+  {total:($W|length),done:($W|map(select(sat))|length),
+   todo:($W|map(select(sat|not))|sort_by([(($D[(.a|tostring)]==true) or ($D[(.b|tostring)]==true)|not),($Q[key] // 1e9)]))}
+JQ
+)
+
+CVALID_JQ='($prs|map({key:(.n|tostring),value:.})|from_entries) as $P
+  | [ .[] | select(($P[(.a|tostring)]) as $x | ($P[(.b|tostring)]) as $y | $x!=null and $y!=null and $x.head==.aHead and $y.head==.bHead and $x.base==$y.base) ]'
+
+cmsg() { printf '%s' "$1" | tr -c '[:print:]' ' ' | sed -E 's/gh[pousr]_[A-Za-z0-9_]+/***/g; s#://[^/@ ]*@#://#g' | cut -c1-160; }
+cenc() { printf '%s' "${1//\//%2F}"; }
+cgit() { GIT_TERMINAL_PROMPT=0 git -C "$STATE/mirror.git" "$@"; }
+cgit_ok() { # sets CGITV; true when git is 2.38 or newer
+  local v ma mi
+  v=$(git --version 2>/dev/null) || return 1
+  [[ $v =~ ^git\ version\ ([0-9]+)\.([0-9]+)(\.[0-9]+)? ]] || return 1
+  ma=$((10#${BASH_REMATCH[1]})); mi=$((10#${BASH_REMATCH[2]})); CGITV=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}${BASH_REMATCH[3]}
+  [ "$ma" -gt 2 ] || { [ "$ma" -eq 2 ] && [ "$mi" -ge 38 ]; }
+}
+cviewer() { local v; v=$(gha user --jq .login 2>/dev/null) && [[ $v =~ $LOGIN_RE ]] && CVIEWER=$v; return 0; }
+cvalid() { # the recorded pairs that still match the current open PRs (same heads, same base), as a JSON array
+  [ -f "$STATE/conflicts/pairs" ] || { echo '[]'; return 0; }
+  jq -sc --argjson prs "$CPRS_ALL" "$CVALID_JQ" "$STATE/conflicts/pairs" 2>/dev/null || echo '[]'
+}
+cwrite() { # ok(true|false), error: write conflicts.json from this pass's values; never fails
+  local pairs
+  pairs='[]'
+  [ ! -f "$STATE/conflicts/pairs" ] || pairs=$(jq -sc --argjson prs "$CPRS_ALL" --arg ov "$CONFLICT_OVERLAP" "$CVALID_JQ"' | map(select(.kind=="conflict" or (.kind=="overlap" and $ov=="1")) | {a,b,aHead,bHead,kind,files:(.files[0:200]),at}) | sort_by([.a,.b])' "$STATE/conflicts/pairs" 2>/dev/null) || pairs='[]'
+  [ -n "$pairs" ] || pairs='[]'
+  wjson "$STATE/conflicts.json" "$(jq -nc --arg ts "$(iso)" --argjson ok "$1" --arg err "$2" --arg git "$CGITV" --arg viewer "$CVIEWER" --argjson prs "$CPRS_OUT" --argjson skipped "$CSKIP" --argjson pairs "$pairs" --argjson checked "$CCHECKED" --argjson queued "$CQUEUED" --arg bytes "$CBYTES" \
+    '{v:1,ts:$ts,ok:$ok}+(if $ok then {} else {error:$err} end)+(if $git!="" then {git:$git} else {} end)+{prs:$prs,skippedPrs:$skipped,pairs:$pairs,checked:$checked,queued:$queued}+(if $bytes!="" then {mirrorBytes:($bytes|tonumber)} else {} end)+(if $viewer!="" then {viewer:$viewer} else {} end)')"
+}
+csize() { # sets CBYTES from du of the mirror
+  local k; k=$(du -sk "$STATE/mirror.git" 2>/dev/null | cut -f1); [[ $k =~ ^[0-9]+$ ]] || k=0; CBYTES=$((k * 1024))
+}
+cover() { csize; [ "$CBYTES" -gt $((CONFLICT_MIRROR_MAX_MB * 1048576)) ]; }
+cgc() { cgit -c gc.autoDetach=false gc --prune=now --quiet >/dev/null 2>&1; return 0; }
+ccap() { # true while the mirror is over the cap after a gc (the gc runs first, then the size is read again)
+  cover || return 1
+  cgc; cover
+}
+cclean() { # delete refs/pr/* and refs/base/* that are not in the current set (fetch --prune does not remove them)
+  local keep r
+  keep=$(jq -r '.[]|"refs/pr/\(.n)","refs/base/\(.base|gsub("/";"%2F"))"' <<<"$CPRS_ALL" | sort -u)
+  while IFS= read -r r; do
+    [[ $r =~ ^refs/(pr/[0-9]+|base/[A-Za-z0-9._%+-]+)$ ]] || continue
+    printf '%s\n' "$keep" | grep -qxF -- "$r" || cgit update-ref -d "$r" >/dev/null 2>&1
+  done < <(cgit for-each-ref --format='%(refname)' refs/pr refs/base 2>/dev/null)
+  return 0
+}
+cnames() { # stdin: NUL-separated names (skip the first record with $1=1); prints the safe ones, one per line
+  perl -e 'local $/; binmode STDIN; my @r=split(/\0/,<STDIN>,-1); shift @r if $ARGV[0]; for (@r){ last if $_ eq "" ; next if /[\x00-\x1f\x7f]/ || /^-/ || /\.\./ || length($_)>500; print "$_\n"; }' "$1"
+}
+cchanged() { # n, base, out file: the files PR n changed since its merge base with the base, sorted, one per line
+  local mb; mb=$(cgit merge-base "refs/base/$(cenc "$2")" "refs/pr/$1" 2>/dev/null) || return 1
+  [[ $mb =~ ^[0-9a-f]{40}$ ]] || return 1
+  GIT_LITERAL_PATHSPECS=1 cgit diff --name-only -z --no-ext-diff --no-textconv --no-renames "$mb" "refs/pr/$1" -- > "$3.raw" 2>/dev/null || return 1
+  cnames 0 < "$3.raw" | sort -u > "$3"; rm -f "$3.raw"
+}
+cside() { # n, base, files file, out file: the diff of the shared files for PR n, cut to CONFLICT_DIFF_MAX; sets CTRUNC
+  local mb args=() f raw="$4.raw"
+  mb=$(cgit merge-base "refs/base/$(cenc "$2")" "refs/pr/$1" 2>/dev/null) || return 1
+  while IFS= read -r f; do args+=("$f"); done < <(head -200 "$3")
+  GIT_LITERAL_PATHSPECS=1 cgit diff -U5 --no-ext-diff --no-textconv --no-renames "$mb" "refs/pr/$1" -- "${args[@]}" > "$raw.0" 2>/dev/null || return 1
+  tr -d '\0' < "$raw.0" > "$raw"; rm -f "$raw.0"
+  CTRUNC=false
+  if [ "$(wc -c < "$raw" | tr -d ' ')" -gt "$CONFLICT_DIFF_MAX" ]; then CTRUNC=true; fi
+  head -c "$CONFLICT_DIFF_MAX" "$raw" > "$4"; rm -f "$raw"
+  return 0
+}
+cpair() { # a b aHead bHead base: trial-merge one pair and append its record to conflicts/pairs.new; 1 on a pair error
+  local a=$1 b=$2 ah=$3 bh=$4 base=$5 CD="$STATE/conflicts" rc kind=clean files='[]' ta tb pa pb of
+  GIT_TERMINAL_PROMPT=0 git -C "$STATE/mirror.git" merge-tree --write-tree -z --name-only --no-messages "refs/pr/$a" "refs/pr/$b" > "$CD/mt.out" 2>/dev/null; rc=$?
+  case $rc in
+    0) ;;
+    1) kind=conflict; files=$(cnames 1 < "$CD/mt.out" | jq -Rn '[inputs]|unique|.[0:200]') || return 1;;
+    *) return 1;;
+  esac
+  if [ "$kind" = clean ] && [ -n "$CONFLICT_OVERLAP" ]; then
+    cchanged "$a" "$base" "$CD/side.a" && cchanged "$b" "$base" "$CD/side.b" || return 1
+    comm -12 "$CD/side.a" "$CD/side.b" > "$CD/side.shared"
+    if [ -s "$CD/side.shared" ]; then
+      kind=overlap; files=$(jq -Rn '[inputs]|.[0:200]' < "$CD/side.shared") || return 1
+      mkdir -p "$STATE/overlap" || return 1
+      cside "$a" "$base" "$CD/side.shared" "$CD/diff.a" || return 1; ta=$CTRUNC
+      cside "$b" "$base" "$CD/side.shared" "$CD/diff.b" || return 1; tb=$CTRUNC
+      pa=$(jq -c --argjson n "$a" '.prs[]|select(.n==$n)' <<<"$CPRS_FULL"); pb=$(jq -c --argjson n "$b" '.prs[]|select(.n==$n)' <<<"$CPRS_FULL")
+      of="$STATE/overlap/$a-$b-${ah:0:7}-${bh:0:7}.json"
+      wjson "$of" "$(jq -nc --argjson pa "$pa" --argjson pb "$pb" --argjson files "$files" --rawfile da "$CD/diff.a" --rawfile db "$CD/diff.b" --argjson ta "$ta" --argjson tb "$tb" \
+        '{v:1,files:$files,a:{n:$pa.n,head:$pa.head,title:$pa.title,body:$pa.body,diff:$da,truncated:$ta},b:{n:$pb.n,head:$pb.head,title:$pb.title,body:$pb.body,diff:$db,truncated:$tb}}')"
+      [ -s "$of" ] || return 1
+    else kind=disjoint; fi
+  fi
+  jq -nc --argjson a "$a" --argjson b "$b" --arg ah "$ah" --arg bh "$bh" --arg kind "$kind" --argjson files "$files" --arg at "$(iso)" \
+    '{a:$a,b:$b,aHead:$ah,bHead:$bh,kind:$kind,files:$files,at:$at}' >> "$CD/pairs.new" || return 1
+}
+cfetch() { # fetch the bases and PR heads of the pairs about to be checked, 10 PR refs a batch, size-checked between batches; 1 and CERR on failure
+  local specs="" n i=0 batch=() remote proto=() base
+  remote=${CONFLICT_REMOTE:-https://${HOSTN:-github.com}/$OR.git}
+  if [ -n "$CONFLICT_REMOTE" ]; then proto=(-c protocol.allow=never -c protocol.file.allow=always); else proto=(-c protocol.allow=never -c protocol.https.allow=always); fi
+  for base in $(jq -r '[.[].base]|unique[]' <<<"$1"); do batch+=("+refs/heads/$base:refs/base/$(cenc "$base")"); done
+  for n in $(jq -r '[.[]|.a,.b]|unique[]' <<<"$1"); do
+    batch+=("+refs/pull/$n/head:refs/pr/$n"); i=$((i+1))
+    if [ $((i % 10)) -eq 0 ]; then cfetch_one || return 1; batch=(); fi
+  done
+  [ "${#batch[@]}" -eq 0 ] || cfetch_one || return 1
+  return 0
+}
+cfetch_one() { # fetches the refspecs in $batch (and $proto, $remote); checks the size after
+  local err="$STATE/conflicts/fetch.err"
+  GIT_TERMINAL_PROMPT=0 perl -e 'alarm shift @ARGV; exec @ARGV' "$CONFLICT_FETCH_TIMEOUT" git "${proto[@]}" -c credential.helper= -c "credential.helper=!'$GH' auth git-credential" -c gc.auto=0 \
+    -C "$STATE/mirror.git" fetch --no-tags --prune --quiet -- "$remote" "${batch[@]}" 2>"$err" >/dev/null || { CERR="fetch failed: $(cmsg "$(tail -1 "$err" 2>/dev/null)")"; return 1; }
+  if ccap; then CERR="mirror over $CONFLICT_MIRROR_MAX_MB MB"; return 1; fi
+  return 0
+}
+
+cpass_run() {
+  local CD="$STATE/conflicts" M="$STATE/mirror.git" list sel dirty queue have need todo rest total done_n a b ah bh base nnew=0 errs="" v CERR="" cap=$CONFLICT_PAIRS_PER_PASS exp r
+  mkdir -p "$CD" || return 0
+  if ! cgit_ok; then cwrite false "needs git 2.38 or newer"; return 0; fi
+  if [ "$CPASS" -eq 0 ]; then v=$(jq -r '.viewer // empty' "$STATE/conflicts.json" 2>/dev/null); [[ $v =~ $LOGIN_RE ]] && CVIEWER=$v; fi
+  [ $((CPASS % CONFLICT_VIEWER_EVERY)) -ne 0 ] || cviewer
+  list=$(gha --paginate "repos/$OR/pulls?state=open&per_page=100") && list=$(jq -s 'add // []' <<<"$list") \
+    && sel=$(jq -c --argjson max "$CONFLICT_MAX_PRS" "$CPR_JQ" <<<"$list") || { echo "pr-watch: conflict check: gh api pulls failed" >&2; cwrite false "gh api pulls failed"; return 0; }
+  CPRS_FULL=$sel
+  CPRS_ALL=$(jq -c '.prs|map({n,head,base})' <<<"$sel") || { cwrite false "jq (pulls) failed"; return 0; }
+  CPRS_OUT=$(jq -c '.prs|map({n,head,base}+(if .draft then {draft:true} else {} end)+(if .author then {author} else {} end))' <<<"$sel")
+  CSKIP=$(jq -r '.skipped' <<<"$sel")
+  dirty=$(jq -c --arg old "$(cat "$CD/prs" 2>/dev/null)" '($old|split("\n")|map(capture("^(?<n>[0-9]+) (?<r>.*)$")?)|map({key:.n,value:.r})|from_entries) as $O | map(select($O[(.n|tostring)] != (.head+" "+.base)))|map(.n)' <<<"$CPRS_ALL")
+  queue=$(jq -Rsc 'split("\n")|map(select(test("\\A[0-9]+-[0-9]+\\z")))' 2>/dev/null < "$CD/queue") || queue='[]'
+  have=$(find "$STATE/overlap" -maxdepth 1 -type f -name '*.json' 2>/dev/null | sed 's#.*/##; s#\.json$##' | jq -Rsc 'split("\n")|map(select(length>0))')
+  need=$(jq -nc --argjson prs "$CPRS_ALL" --argjson recs "$(cvalid)" --argjson dirty "$dirty" --argjson queue "$queue" --argjson have "$have" --arg ov "$CONFLICT_OVERLAP" "$CNEED_JQ") \
+    || { cwrite false "jq (pairs) failed"; return 0; }
+  total=$(jq -r .total <<<"$need"); done_n=$(jq -r .done <<<"$need")
+  todo=$(jq -c --argjson k "$cap" '.todo[0:$k]' <<<"$need"); rest=$(jq -r --argjson k "$cap" '.todo[$k:][]|"\(.a)-\(.b)"' <<<"$need")
+  CCHECKED=$done_n; CQUEUED=$((total - done_n))
+  if [ "$(jq length <<<"$todo")" -gt 0 ] && [ ! -d "$M" ]; then
+    git init --bare --quiet --template= "$M" >/dev/null 2>&1 || { cwrite false "git init failed"; return 0; }
+  fi
+  if [ -d "$M" ]; then
+    cclean
+    if [ $((CPASS % CONFLICT_GC_EVERY)) -eq $((CONFLICT_GC_EVERY - 1)) ]; then cgc; fi
+    if ccap; then cwrite false "mirror over $CONFLICT_MIRROR_MAX_MB MB"; return 0; fi
+  fi
+  if [ "$(jq length <<<"$todo")" -gt 0 ]; then
+    cfetch "$todo" || { cwrite false "$CERR"; return 0; }
+    rm -f "$CD/pairs.new"; : > "$CD/pairs.new"
+    while read -r a b ah bh base; do
+      if cpair "$a" "$b" "$ah" "$bh" "$base"; then nnew=$((nnew+1)); else echo "pr-watch: conflict check: pair $a-$b failed; retrying next pass" >&2; errs="$errs$a-$b
+"; fi
+    done < <(jq -r '.[]|"\(.a) \(.b) \(.aHead) \(.bHead) \(.base)"' <<<"$todo")
+    wfile "$CD/pairs" "$(jq -nc --slurpfile n "$CD/pairs.new" --argjson o "$(cvalid)" '($n + $o) | unique_by([.a,.b]) | .[]')"
+    CCHECKED=$((done_n + nnew)); CQUEUED=$((total - CCHECKED))
+    wfile "$CD/queue" "$(printf '%s\n%s' "$rest" "$errs" | sed '/^$/d')"
+    rm -f "$CD/pairs.new" "$CD/mt.out" "$CD/side.a" "$CD/side.b" "$CD/side.shared" "$CD/diff.a" "$CD/diff.b" "$CD/fetch.err"
+  else
+    wfile "$CD/pairs" "$(cvalid | jq -c '.[]')"
+    wfile "$CD/queue" ""
+  fi
+  wfile "$CD/prs" "$(jq -r 'sort_by(.n)|.[]|"\(.n) \(.head) \(.base)"' <<<"$CPRS_ALL")"
+  if [ -d "$STATE/overlap" ]; then
+    exp=$(jq -r '.[]|select(.kind=="overlap")|"\(.a)-\(.b)-\(.aHead[0:7])-\(.bHead[0:7]).json"' < <(cvalid))
+    while IFS= read -r r; do
+      [ -n "$r" ] && { [ -n "$CONFLICT_OVERLAP" ] && printf '%s\n' "$exp" | grep -qxF -- "${r##*/}"; } || rm -f -- "$r"
+    done < <(find "$STATE/overlap" -maxdepth 1 -type f -name '*.json')
+  fi
+  if [ -d "$M" ]; then csize; else CBYTES=""; fi
+  cwrite true ""
+  return 0
+}
+conflict_pass() { cpass_run; CPASS=$((CPASS+1)); return 0; }
+
 pass_repo() { # one polling pass for a whole repo; returns 1 (having changed nothing) when any fetch fails
+  local rc
   if [ -f "$STATE/since" ]; then repo_later; else repo_first; fi
+  rc=$?
+  if [ $rc -eq 0 ] && [ -n "$CONFLICT_CHECK" ]; then conflict_pass; fi
+  return $rc
 }
 
 MENTIONS_JQ=$(cat <<'JQ'
