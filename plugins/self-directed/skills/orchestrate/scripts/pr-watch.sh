@@ -4,7 +4,7 @@
 # REPO_WATCH=1 with CONFLICT_CHECK=1 also trial-merges open PR pairs in a local bare repository and writes conflicts.json (see pr-watch.md).
 # MENTIONS_WATCH=1 instead records the account's mentions, review requests and assignments (no mail, read-only).
 # Usage: MAIL_BOX=<dir> REPO=owner/name PR=123 pr-watch.sh   (or ISSUE=45, or REPO_WATCH=1; see pr-watch.md for every variable)
-# Bash 3.2 compatible (macOS default). Needs: gh (authenticated), jq, perl; python3 only when JIRA_API_SCRIPT is set.
+# Bash 3.2 compatible (macOS default). Needs: gh (authenticated), jq, perl; python3 only when JIRA_API_SCRIPT is set; git 2.38 or newer only when CONFLICT_CHECK=1.
 # A failed gh or jq call skips the whole pass: no mail, no state written, one line on stderr.
 set -u
 MENTIONS_WATCH=${MENTIONS_WATCH:-}
