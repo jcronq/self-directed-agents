@@ -510,11 +510,13 @@ cgit_ok() { # sets CGITV; true when git is 2.38 or newer
 }
 cviewer() { local v; v=$(gha user --jq .login 2>/dev/null) && [[ $v =~ $LOGIN_RE ]] && CVIEWER=$v; return 0; }
 cvalid() { # the recorded pairs that still match the current open PRs (same heads, same base), as a JSON array
+  [ -f "$STATE/conflicts/pairs" ] || { echo '[]'; return 0; }
   jq -sc --argjson prs "$CPRS_ALL" "$CVALID_JQ" "$STATE/conflicts/pairs" 2>/dev/null || echo '[]'
 }
 cwrite() { # ok(true|false), error: write conflicts.json from this pass's values; never fails
   local pairs
-  pairs=$(jq -sc --argjson prs "$CPRS_ALL" --arg ov "$CONFLICT_OVERLAP" "$CVALID_JQ"' | map(select(.kind=="conflict" or (.kind=="overlap" and $ov=="1")) | {a,b,aHead,bHead,kind,files:(.files[0:200]),at}) | sort_by([.a,.b])' "$STATE/conflicts/pairs" 2>/dev/null) || pairs='[]'
+  pairs='[]'
+  [ ! -f "$STATE/conflicts/pairs" ] || pairs=$(jq -sc --argjson prs "$CPRS_ALL" --arg ov "$CONFLICT_OVERLAP" "$CVALID_JQ"' | map(select(.kind=="conflict" or (.kind=="overlap" and $ov=="1")) | {a,b,aHead,bHead,kind,files:(.files[0:200]),at}) | sort_by([.a,.b])' "$STATE/conflicts/pairs" 2>/dev/null) || pairs='[]'
   [ -n "$pairs" ] || pairs='[]'
   wjson "$STATE/conflicts.json" "$(jq -nc --arg ts "$(iso)" --argjson ok "$1" --arg err "$2" --arg git "$CGITV" --arg viewer "$CVIEWER" --argjson prs "$CPRS_OUT" --argjson skipped "$CSKIP" --argjson pairs "$pairs" --argjson checked "$CCHECKED" --argjson queued "$CQUEUED" --arg bytes "$CBYTES" \
     '{v:1,ts:$ts,ok:$ok}+(if $ok then {} else {error:$err} end)+(if $git!="" then {git:$git} else {} end)+{prs:$prs,skippedPrs:$skipped,pairs:$pairs,checked:$checked,queued:$queued}+(if $bytes!="" then {mirrorBytes:($bytes|tonumber)} else {} end)+(if $viewer!="" then {viewer:$viewer} else {} end)')"
