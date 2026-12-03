@@ -108,8 +108,7 @@ edit starts (an agent without a Skill tool reads the file). The manual gives
 the rule; the skill gives the procedure. Below the minimum level, or for a
 small clear ask, invoke nothing and do not mention skills: a skill never delays
 a small ask, and that guard wins over the `debug` row for an obvious fix. The
-`tech-writing` row is the exception for small asks: the section 12 rules always apply, and the
-skill itself only asks for its checklist on a short text.
+`tech-writing` row covers documents beyond a short chat reply. On a small ask, apply the §12 rules from memory and invoke nothing.
 For new feature work the order is `brainstorm` (unless the owner already gave
 the what and why), then `write-plan`, then build; from Solid each behaviour change or bug fix
 uses `test-first`. Asking the owner the level is not the brainstorm: once the level is answered,
@@ -272,7 +271,7 @@ Rules:
     docs describe: a reviewer checks every claim in the SPEC, README and guides
     against the final code and the latest evidence; that `file:line` and path
     references exist; that nothing still says "not yet run", "open decision" or
-    "pending" after it was run or decided; and that every owner decision made in
+    "pending" after it was run or decided; that every owner decision made in
     the effort is recorded as decided; and that new writing follows the
     `tech-writing` skill's checklist. (A stale "not re-run" sentence, two
     decisions still called open and a SPEC naming a moved file all got through.)
@@ -516,7 +515,7 @@ nothing gets reviewed until everything is built.
 ## 12. Writing
 
 Every document, report, review finding, commit message and error message
-follows these ten rules. The `tech-writing` skill (§1b) has the other 42 and
+follows these ten rules where they apply. The `tech-writing` skill (§1b) has the other 42 and
 the self-editing checklist; Google's technical writing courses are its source.
 
 1. **Know the reader.** Before you write, say who reads it, what they know,

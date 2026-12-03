@@ -5,9 +5,9 @@ description: Use when writing or revising any document longer than a short chat 
 
 # Tech writing
 
-Rules paraphrased from Google's technical writing courses (https://developers.google.com/tech-writing/one, https://developers.google.com/tech-writing/two, https://developers.google.com/tech-writing/error-messages) and developer style guide (https://developers.google.com/style/highlights, https://developers.google.com/style/accessibility). Google owns the originals.
-
 **Rule:** a document exists to close the gap between what the reader knows and what the reader must know or do. Write for that gap.
+
+Rules paraphrased from Google's courses (https://developers.google.com/tech-writing/one, https://developers.google.com/tech-writing/two, https://developers.google.com/tech-writing/error-messages) and developer style guide (https://developers.google.com/style/highlights, https://developers.google.com/style/accessibility), plus house rules. Google owns the originals.
 
 Use this skill for any document beyond a short chat reply, at every effort level. A small ask (a typo fix, a one-paragraph note) needs only the checklist at the end. The house rules in the manual's section 12 win over any general advice here: a project's own comment rules (for example a 2-line limit) win over rule 35.
 
@@ -56,18 +56,18 @@ Use this skill for any document beyond a short chat reply, at every effort level
 
 Applies to design docs, READMEs, guides and API docs.
 
-27. **Put the key points in the first paragraph, then state scope, non-scope (only exclusions readers would expect), audience and prerequisites.** Keep the introduction lean. This also makes the page stand alone.
+27. **Put the key points in the first paragraph, then state scope, non-scope (only exclusions readers would expect), audience and prerequisites.** Keep the introduction lean. A lean introduction also makes the page stand alone.
 28. Organize sections around what readers need, with task-based headings ("Install the plugin", not "Installation details"). Put text under every heading, never skip heading levels, and use sentence-case headings.
 29. Explain why before how, and introduce information when it becomes relevant. Push history and background to the end or to links.
 30. Relate new ideas to ones the reader already knows: "Similar to X, except for Y."
-31. Use a figure only if it teaches. Write the caption first, put it after the figure, keep one figure to about five bullets of content, label arrows, and give every image alt text. Do not paste pictures of text or terminal output.
+31. Use a figure only if it teaches. Write the caption first and put it after the figure. Keep one figure to about five bullets of content. Label arrows and give every image alt text. Do not paste pictures of text or terminal output.
 32. Make link text meaningful on its own (no "click here"). Write "preceding" or "following", not "above" or "below".
 33. **Make sample code build, do what it claims, and be tested.** Samples that break silently destroy trust. Run it before you publish it.
 34. Show only the essential parts, but never drop correctness (such as an error check) for brevity. Use descriptive names, and avoid clever tricks and deep nesting.
 35. Comment the non-obvious, and say why, not what ("# Retry twice because the server drops first requests."). Mark shortcuts ("# Error handling omitted for brevity."). Put long explanations before the sample, not inside it.
 36. Say how to set up and run a sample and what output to expect.
 37. Put code-related text in code font. Refer to a function or file by its symbol or path, not by line number.
-38. Use unique, hierarchical headings, refer to controls by their label, and keep hard line breaks out of paragraphs.
+38. Use unique, hierarchical headings, refer to controls by their label, and keep hard line breaks out of paragraphs unless the project's own convention wraps lines.
 
 ## 7. Error messages and failure findings
 
@@ -75,7 +75,9 @@ Rules 39-50 are in [error-messages.md](error-messages.md). They also govern a fa
 
 ## 8. Reports to the owner, review findings, commits and PRs
 
-- A report follows the manual's section 3 (evidence: verified, inferred, not checked) and section 11 (lead with what needs the owner). Rules 11, 20 and 27 apply on top: main point first, scope stated, numbers not adjectives.
+The rules for these documents:
+
+- A report follows the manual's section 3 (evidence: verified, inferred, not checked) and section 11 (lead with what needs the owner). Rules 11, 20 and 27 apply on top: main point first (after the items that need the owner), scope stated, numbers not adjectives.
 - A report may say "I". A document for readers says "you".
 - Write review findings in active voice with an actor: "I did not check the file", not "the file was not checked". Each finding gives the place (a symbol or path), the problem, and the corrected text.
 - A commit subject is imperative and under about 72 characters. The body says why, not what the diff already shows.
