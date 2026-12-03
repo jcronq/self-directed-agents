@@ -16,8 +16,9 @@ Check each of these, and verify by running or grepping, not by reading alone:
 - Every owner decision made in this effort is recorded as decided, in the place the docs say decisions live.
 - Every limitation, race or deferred item in the docs cites a ticket id; list any that don't.
 - Examples and snippets in the docs run as written.
+- New or changed writing follows the `tech-writing` skill's self-editing checklist (key points and scope first, one name per term, active voice, numbers not adjectives, no correction notes); report each miss with the corrected text.
 
 Effort level {{effort}}: at Prototype and Solid block only on {{block_on}} problems and put smaller ones in `nits`. Each problem needs a file:line and the corrected text.
-Don't review code quality, architecture or style; the other reviewers own those.
+Don't review code quality or architecture; the other reviewers own those. Writing style is yours, by the `tech-writing` checklist.
 
 Report using the Review schema; list what you actually ran or grepped in `verified`.

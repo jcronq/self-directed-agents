@@ -21,6 +21,7 @@ How to work:
 6. Run the FULL suite plus the other checks ONCE, at the end of your package, and record the counts. The integrator runs the one full suite on the merged result.
 7. Commit locally with the project's conventions.
 
+Follow the `tech-writing` skill for every document, report, commit message and error message you write (its checklist at least). A project's own comment rules win.
 Before reporting, confirm yourself that the change does what the brief asked (not just that the steps ran). Record anything the work taught you (a wrong assumption, a trap) in `lessons`.
 Every limitation, race or deferred item you write into docs must cite a ticket id before review is requested; list them in `known_limitations` as `{item, ticket}`. If there is no ticket yet, ask the lead to file one and say so in `unresolved`.
 Report using the Worker report schema. List every brief item and amendment in `amendments_addressed`.
