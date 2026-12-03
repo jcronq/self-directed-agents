@@ -71,7 +71,7 @@ while [ $# -gt 0 ]; do
 In Claude Code, run:
   /plugin marketplace add $KIT        (or the git URL of this repo)
   /plugin install self-directed@self-directed-agents
-It installs six skills: orchestrate, project-profile, brainstorm, write-plan, debug, test-first.
+It installs seven skills: orchestrate, project-profile, brainstorm, write-plan, debug, test-first, tech-writing.
 MSG
       ;;
     *) echo "unknown target: $1"; exit 1 ;;

@@ -32,7 +32,18 @@ c_credit() { need "$SK/$1/SKILL.md" || return 1; grep -qxF "$(credit_of "$1")" "
 c_credit_pos() { need "$SK/$1/SKILL.md" || return 1; local l; l=$(awk 'f&&NF{print;exit} /^# /&&!f{f=1}' "$SK/$1/SKILL.md"); eq "$l" "$(credit_of "$1")"; }
 c_length() { need "$SK/$1/SKILL.md" || return 1; local n; n=$(wc -l < "$SK/$1/SKILL.md" | tr -d ' '); [ "$n" -le 200 ] || { echo "$n lines, limit 200"; return 1; }; }
 c_refs() { need "$SK/$1/SKILL.md" || return 1; local r bad=0; for r in $(refs_of "$1"); do [ -f "$SK/$1/$r" ] || { echo "missing reference file: skills/$1/$r"; bad=1; }; done; return $bad; }
-c_skill_set() { eq "$(skill_dirs | sort | tr '\n' ' ')" "brainstorm debug orchestrate project-profile test-first write-plan "; }
+c_skill_set() { eq "$(skill_dirs | sort | tr '\n' ' ')" "brainstorm debug orchestrate project-profile tech-writing test-first write-plan "; }
+
+TW_DESC="Use when writing or revising any document longer than a short chat reply: design doc, README, guide, API doc, report, review finding, commit message, PR description, error message. Not needed for a one-line answer."
+c_tw_name() { need "$SK/tech-writing/SKILL.md" && eq "$(fm_get "$SK/tech-writing/SKILL.md" name)" tech-writing; }
+c_tw_desc() { need "$SK/tech-writing/SKILL.md" && eq "$(fm_get "$SK/tech-writing/SKILL.md" description)" "$TW_DESC" && { ! echo "$TW_DESC" | grep -qE '\b(Spike|Prototype|Solid|Autonomous)\b' || { echo "description names an effort level"; return 1; }; }; }
+c_tw_credit() { need "$SK/tech-writing/SKILL.md" || return 1; local u bad=0; for u in https://developers.google.com/tech-writing/one https://developers.google.com/tech-writing/two https://developers.google.com/tech-writing/error-messages; do grep -qF "$u" "$SK/tech-writing/SKILL.md" || { echo "no credit URL: $u"; bad=1; }; done; grep -qF "Google owns the originals" "$SK/tech-writing/SKILL.md" || { echo "no attribution line"; bad=1; }; return $bad; }
+c_tw_length() { local f n bad=0; for f in "$SK"/tech-writing/*.md; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le 200 ] || { echo "${f#$KIT/}: $n lines, limit 200"; bad=1; }; done; need "$SK/tech-writing/error-messages.md" || bad=1; return $bad; }
+c_tw_paths() { need "$SK/tech-writing/SKILL.md" || return 1; local f p bad=0; for f in "$SK"/tech-writing/*.md; do for p in $(grep -oE '\]\([^)]*\)' "$f" | sed -e 's/^](//' -e 's/)$//' | grep -vE '://|^$'); do [ -e "$SK/tech-writing/$p" ] || { echo "${f#$KIT/}: $p does not resolve"; bad=1; }; done; done; return $bad; }
+c_tw_wired() { local bad=0; grep -qF 'tech-writing' "$ORCH/prompts/docs-reviewer.md" || { echo "docs-reviewer.md does not name tech-writing"; bad=1; }
+  grep -qF 'tech-writing' "$ORCH/prompts/worker.md" || { echo "worker.md does not name tech-writing"; bad=1; }
+  grep -q '^## 12\. Writing' "$MAN" || { echo "manual has no section 12 Writing"; bad=1; }
+  grep -qF 'tech-writing' "$KIT/README.md" || { echo "README does not name tech-writing"; bad=1; }; return $bad; }
 
 c_notice() { need "$NOTICE" || return 1; local bad=0 s
   for s in "Permission is hereby granted, free of charge" "THE SOFTWARE IS PROVIDED \"AS IS\"" "Copyright (c) 2025 Jesse Vincent" "22f0b46" "v7.0.2"; do
@@ -115,7 +126,13 @@ for s in $NEW; do
   check "$s: reference files exist" c_refs $s
   check "$s: every relative path resolves" c_paths_skill $s
 done
-check "skill directories are exactly the six" c_skill_set
+check "tech-writing: name equals directory" c_tw_name
+check "tech-writing: description is the exact string, names no effort level" c_tw_desc
+check "tech-writing: Google attribution line and course URLs" c_tw_credit
+check "tech-writing: every file at most 200 lines, error-messages.md exists" c_tw_length
+check "tech-writing: relative links resolve" c_tw_paths
+check "tech-writing: wired into the manual, docs-reviewer, worker and README" c_tw_wired
+check "skill directories are exactly the seven" c_skill_set
 check "THIRD_PARTY_NOTICES.md holds the MIT text, Jesse Vincent, v7.0.2, 22f0b46" c_notice
 check "root THIRD_PARTY_NOTICES.md is a symlink that resolves" c_notice_link
 check "no superpowers: residue (credit lines aside), human partner, EXTREMELY, SUBAGENT-STOP, docs/superpowers/" c_residue

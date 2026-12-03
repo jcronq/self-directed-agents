@@ -100,19 +100,21 @@ relative to the directory of `orchestrate/AGENTS.md`, symlink resolved; an agent
 | A goal needing more than one package or step | `write-plan` | Prototype | `../write-plan/SKILL.md` |
 | A bug or failure whose cause is unknown | `debug` | any | `../debug/SKILL.md` |
 | New behaviour or a bug fix in a project with tests | `test-first` | Solid | `../test-first/SKILL.md` |
+| Any document beyond a short chat reply: docs, reports, review findings, PR text, error messages | `tech-writing` | any | `../tech-writing/SKILL.md` |
 
 When a situation in the table applies and the effort level is at or above its
 minimum, the lead invokes that skill with the Skill tool before any build or
 edit starts (an agent without a Skill tool reads the file). The manual gives
 the rule; the skill gives the procedure. Below the minimum level, or for a
 small clear ask, invoke nothing and do not mention skills: a skill never delays
-a small ask, and that guard wins over the `debug` row for an obvious fix.
+a small ask, and that guard wins over the `debug` row for an obvious fix. The
+`tech-writing` row covers documents beyond a short chat reply. On a small ask, apply the §12 rules from memory and invoke nothing.
 For new feature work the order is `brainstorm` (unless the owner already gave
 the what and why), then `write-plan`, then build; from Solid each behaviour change or bug fix
 uses `test-first`. Asking the owner the level is not the brainstorm: once the level is answered,
 this order still starts with `brainstorm`.
-Skills are for the lead; a worker follows its brief, and may use `test-first`
-and `debug` but does not run `brainstorm` or `write-plan`.
+Skills are for the lead; a worker follows its brief, and may use `test-first`,
+`debug` and `tech-writing` but does not run `brainstorm` or `write-plan`.
 
 ## 2. Definition of done
 
@@ -269,8 +271,9 @@ Rules:
     docs describe: a reviewer checks every claim in the SPEC, README and guides
     against the final code and the latest evidence; that `file:line` and path
     references exist; that nothing still says "not yet run", "open decision" or
-    "pending" after it was run or decided; and that every owner decision made in
-    the effort is recorded as decided. (A stale "not re-run" sentence, two
+    "pending" after it was run or decided; that every owner decision made in
+    the effort is recorded as decided; and that new writing follows the
+    `tech-writing` skill's checklist. (A stale "not re-run" sentence, two
     decisions still called open and a SPEC naming a moved file all got through.)
 - **Review in two tiers.** Where you can choose models, workers and first-pass
   reviewers use the cheaper, faster model (Sonnet); the final gate uses the
@@ -508,6 +511,32 @@ nothing gets reviewed until everything is built.
   named, and unapproved work is listed as unapproved.
 - If you changed a rule or a gate on your own judgment, say so, and say how to
   revert it.
+
+## 12. Writing
+
+Every document, report, review finding, commit message and error message
+follows these ten rules where they apply. The `tech-writing` skill (§1b) has the other 42 and
+the self-editing checklist; Google's technical writing courses are its source.
+
+1. **Know the reader.** Before you write, say who reads it, what they know,
+   and what they must know or do afterward.
+2. **One name per thing,** kept for the whole document. Two names read as two things.
+3. **Numbers, not adjectives.** "225-250% faster", not "screamingly fast". No hype.
+4. **Active voice, with the actor named.** "The script deletes the file." In a
+   review finding, "I did not check the file", never "the file was not checked".
+5. **One idea per sentence,** under about 25 words. Plain English, no idioms.
+6. **Condition first.** "If the build fails, check the log."
+7. **Open each paragraph with its point.**
+8. **Key points first, then scope.** A document opens with its key points,
+   then scope, non-scope, audience and prerequisites, so the page stands alone
+   with no correction notes. A report opens with what needs the owner (§11).
+9. **Code samples build and are tested.** Cite a symbol, not `file:line`.
+   A project's own comment rules (for example a 2-line limit) win.
+10. **Say what went wrong and how to fix it,** with the exact value and the
+    next step.
+
+Documents and guides address the reader as "you"; a report to the owner may
+say "I". Name effort levels (Spike, Prototype, Solid, Autonomous), never a number.
 
 ## Credits
 
