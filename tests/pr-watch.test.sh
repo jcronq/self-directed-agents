@@ -268,6 +268,8 @@ check "hostile: a different reason list changes nothing about the rejects" '[ $n
 
 mfx emu; mfresh; mpass MENTIONS_SINCE=$SINCE0
 check "emu: a notification of an owner with a _shortcode is recorded with that repo; a second underscore in the owner is dropped (got: $(nums))" '[ $rc -eq 0 ] && [ "$(nums)" = "7 " ] && [ "$(jq -r .repo "$MD/mentions.jsonl")" = jcronquist_pfpt/agent-testing-ui ]'
+mfx long; mfresh; mpass MENTIONS_SINCE=$SINCE0
+check "cap: a notification URL with a 40-character owner is ignored; the 39-or-fewer one is kept (got: $(nums))" '[ $rc -eq 0 ] && [ "$(nums)" = "10 " ]'
 
 # trust
 mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0
