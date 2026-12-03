@@ -27,6 +27,14 @@ checked by someone other than its author, and "done" means the real thing ran.**
     options, Accept and Reject (the Ask/AskUserQuestion tool where
     available), so a UI can show it as a TODO with two buttons. Batch several
     such deletions into one question that lists them;
+  - any question to the owner with two or a few fixed answers (yes/no, merge
+    now or later, review or skip, accept or reject) goes through the
+    Ask/AskUserQuestion tool, so each option is a button. Put the recommended
+    option first and mark it, and put the consequence in the label ("Merge
+    now (restarts the UI server)"). Batch related questions in one call. If
+    the tool fails or is unavailable, say so in the same message and create a
+    TODO that names the choices; never leave prose the owner has to type an
+    answer to. Free-form questions stay free-form;
   - it's a matter of the owner's taste or product direction and there is no
     sensible default;
   - you need a credential or an interactive login.
