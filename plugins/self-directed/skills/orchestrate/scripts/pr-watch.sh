@@ -457,12 +457,12 @@ repo_later() { # a later pass: what changed since the last one
 # --- conflict check (CONFLICT_CHECK=1, repo mode): trial merges of open PR pairs in a bare mirror, written to conflicts.json.
 # Every failure is recorded in conflicts.json and never fails the repo pass. Nothing is checked out; git only fetches objects.
 CPASS=0; CVIEWER=""; CGITV=""; CPRS_FULL='{"prs":[],"skipped":0}'; CPRS_ALL='[]'; CPRS_OUT='[]'; CSKIP=0; CCHECKED=0; CQUEUED=0; CBYTES=""
-LOGIN_RE='^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$'
+LOGIN_RE='^[A-Za-z0-9][A-Za-z0-9-]*(_[A-Za-z0-9]+)?(\[bot\])?$'   # a GitHub login: an EMU one ends in _shortcode; login_ok caps the name at 39
 
 CPR_JQ=$(cat <<'JQ'
 def okbase: type=="string" and length>=1 and length<=100 and test("\\A[A-Za-z0-9._/+-]+\\z")
   and (test("\\A-|\\.\\.|//|\\A/|/\\z|\\.lock(/|\\z)|(\\A|/)\\.|\\.\\z")|not);
-def okname: type=="string" and test("\\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\\[bot\\])?\\z");
+def okname: type=="string" and test("\\A(?![^\\[]{40})[A-Za-z0-9][A-Za-z0-9-]*(?:_[A-Za-z0-9]+)?(?:\\[bot\\])?\\z");
 def txt($n): if type=="string" then gsub("[[:cntrl:]]+";" ")|.[0:$n] else "" end;
 (if type=="array" then . else error("not an array") end)
 | [ .[] | select(type=="object")
@@ -508,7 +508,8 @@ cgit_ok() { # sets CGITV; true when git is 2.38 or newer
   ma=$((10#${BASH_REMATCH[1]})); mi=$((10#${BASH_REMATCH[2]})); CGITV=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}${BASH_REMATCH[3]}
   [ "$ma" -gt 2 ] || { [ "$ma" -eq 2 ] && [ "$mi" -ge 38 ]; }
 }
-cviewer() { local v; v=$(gha user --jq .login 2>/dev/null) && [[ $v =~ $LOGIN_RE ]] && CVIEWER=$v; return 0; }
+login_ok() { local b=${1%\[bot\]}; [ "${#b}" -le 39 ] && [[ $1 =~ $LOGIN_RE ]]; }
+cviewer() { local v; v=$(gha user --jq .login 2>/dev/null) && login_ok "$v" && CVIEWER=$v; return 0; }
 cvalid() { # the recorded pairs that still match the current open PRs (same heads, same base), as a JSON array
   [ -f "$STATE/conflicts/pairs" ] || { echo '[]'; return 0; }
   jq -sc --argjson prs "$CPRS_ALL" "$CVALID_JQ" "$STATE/conflicts/pairs" 2>/dev/null || echo '[]'
@@ -609,7 +610,7 @@ cpass_run() {
   local CD="$STATE/conflicts" M="$STATE/mirror.git" list sel dirty queue have need todo rest total done_n a b ah bh base nnew=0 errs="" v CERR="" cap=$CONFLICT_PAIRS_PER_PASS exp r
   mkdir -p "$CD" || return 0
   if ! cgit_ok; then cwrite false "needs git 2.38 or newer"; return 0; fi
-  if [ "$CPASS" -eq 0 ]; then v=$(jq -r '.viewer // empty' "$STATE/conflicts.json" 2>/dev/null); [[ $v =~ $LOGIN_RE ]] && CVIEWER=$v; fi
+  if [ "$CPASS" -eq 0 ]; then v=$(jq -r '.viewer // empty' "$STATE/conflicts.json" 2>/dev/null); login_ok "$v" && CVIEWER=$v; fi
   [ $((CPASS % CONFLICT_VIEWER_EVERY)) -ne 0 ] || cviewer
   list=$(gha --paginate "repos/$OR/pulls?state=open&per_page=100") && list=$(jq -s 'add // []' <<<"$list") \
     && sel=$(jq -c --argjson max "$CONFLICT_MAX_PRS" "$CPR_JQ" <<<"$list") || { echo "pr-watch: conflict check: gh api pulls failed" >&2; cwrite false "gh api pulls failed"; return 0; }
@@ -681,7 +682,7 @@ def isoz: type=="string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}
     | select(($R|index($rs))!=null)
     | select($ty=="PullRequest" or $ty=="Issue")
     | select((.subject.url|type=="string") and (.subject.url|test("[[:cntrl:]]")|not))
-    | (.subject.url|capture("^https://api\\.github\\.com/repos/(?<o>[A-Za-z0-9][A-Za-z0-9-]{0,38})/(?<n>(?!\\.{1,2}\\z)[A-Za-z0-9._-]{1,100})/(?<k>pulls|issues)/(?<num>[1-9][0-9]{0,6})\\z")?) as $u
+    | (.subject.url|capture("^https://api\\.github\\.com/repos/(?<o>(?![^/]{40})[A-Za-z0-9][A-Za-z0-9-]*(?:_[A-Za-z0-9]+)?)/(?<n>(?!\\.{1,2}\\z)[A-Za-z0-9._-]{1,100})/(?<k>pulls|issues)/(?<num>[1-9][0-9]{0,6})\\z")?) as $u
     | select(($u.k=="pulls" and $ty=="PullRequest") or ($u.k=="issues" and $ty=="Issue"))
     | select((.repository.full_name|type=="string") and ((.repository.full_name|ascii_downcase)==(($u.o+"/"+$u.n)|ascii_downcase)))
     | select((.id|type=="string") and (.id|test("^[0-9]{1,20}\\z")))

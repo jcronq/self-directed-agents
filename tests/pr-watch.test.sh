@@ -50,6 +50,7 @@ for bad in 'A/B-1' -A 'A B' 'A..B'; do fresh; go PR=1 JIRA="$bad"; check "unsafe
 for bad in 0 0.0 abc -1 1. .5 '1 2' 1e3; do fresh; go PR=1 INTERVAL="$bad"; check "bad INTERVAL rejected: '$bad'" '[ $rc -eq 2 ] && grep -q "INTERVAL" "$T/err"'; done
 fresh; go PR=1 DELIVERY=steer; check "DELIVERY=steer rejected" '[ $rc -eq 2 ] && grep -q "DELIVERY" "$T/err"'
 fresh; go PR=1 INTERVAL=0.5; check "INTERVAL=0.5 accepted" '[ $rc -eq 0 ]'
+fresh; go PR=1 REPO=jcronquist_pfpt/agent-testing-ui; check "REPO with an EMU owner (_shortcode) accepted; the state folder keeps the underscore" '[ $rc -eq 0 ] && [ -d "$T/state/state-jcronquist_pfpt_agent-testing-ui-1" ] && grep -q "repos/jcronquist_pfpt/agent-testing-ui/" "$T/gh.log"'
 fresh; go PR=1 REPO=ghe.example.com/o/r; check "HOST/OWNER/REPO accepted; calls use --hostname and OWNER/REPO" '[ $rc -eq 0 ] && grep -q -- "--hostname ghe.example.com" "$T/gh.log" && grep -q "repos/o/r/" "$T/gh.log" && [ -d "$T/state/state-ghe.example.com_o_r-1" ]'
 fresh; go PR=1 JIRA=ABC-1; check "valid JIRA key accepted" '[ $rc -eq 0 ]'
 
@@ -264,6 +265,11 @@ check "hostile: the title is one JSON line of 200 characters with no control cha
 check "hostile: no unexpected argument reaches gh (only the notification and orgs reads)" '[ $ncalls -ge 2 ] && ! grep -qvE "^api (--paginate (notifications\?participating=true&all=true&since=[0-9TZ:-]+&per_page=50|user/orgs --jq \.\[\]\.login))$" "$T/gh.log"'
 mfx hostile; mfresh; mpass MENTIONS_SINCE=$SINCE0 MENTIONS_REASONS=mention
 check "hostile: a different reason list changes nothing about the rejects" '[ $nl -eq 1 ]'
+
+mfx emu; mfresh; mpass MENTIONS_SINCE=$SINCE0
+check "emu: a notification of an owner with a _shortcode is recorded with that repo; a second underscore in the owner is dropped (got: $(nums))" '[ $rc -eq 0 ] && [ "$(nums)" = "7 " ] && [ "$(jq -r .repo "$MD/mentions.jsonl")" = jcronquist_pfpt/agent-testing-ui ]'
+mfx long; mfresh; mpass MENTIONS_SINCE=$SINCE0
+check "cap: a notification URL with a 40-character owner is ignored; the 39-or-fewer one is kept (got: $(nums))" '[ $rc -eq 0 ] && [ "$(nums)" = "10 " ]'
 
 # trust
 mfx trust; mfresh; mpass MENTIONS_SINCE=$SINCE0
@@ -481,6 +487,10 @@ cinit; pf_pr "$PD" 1 main f.txt 3 AAA "dependabot[bot]" draft; pf_pr "$PD" 2 mai
 check "author: a [bot] login and Dev-1 are kept; -x, a newline and 40 characters are dropped" '[ "$(cj "[.prs[]|select(.author!=null)|.n]|sort|join(\",\")")" = "1,5" ] && [ "$(cj ".prs[]|select(.n==1)|.author")" = "dependabot[bot]" ] && [ "$(cj ".prs|length")" = 5 ]'
 check "draft: a draft pair is checked and listed; draft:true is only on the draft PR" '[ "$(cj ".pairs|map(\"\(.a)-\(.b)\")|join(\",\")")" = "1-2" ] && [ "$(cj "[.prs[]|select(.draft==true)|.n]|join(\",\")")" = 1 ]'
 for v in "-x" "$(printf 'a\nb')" "$(printf 'a%.0s' $(seq 1 40))" "a b"; do fresh; cpass GH_VIEWER="$v"; check "viewer: an invalid login is not recorded ($(printf '%s' "$v" | tr -c '[:print:]' '?'))" '[ "$(cj .ok)" = true ] && [ "$(cj ".viewer")" = null ]'; done
+fresh; cpass GH_VIEWER=jcronquist_pfpt; check "viewer: an EMU login with a _shortcode is accepted" '[ "$(cj .viewer)" = jcronquist_pfpt ]'
+for v in "a_b_c" "_a" "a_" "a_b-c" "$(printf 'a%.0s' $(seq 1 37))_ab"; do fresh; cpass GH_VIEWER="$v"; check "viewer: $v is not a login and is not recorded" '[ "$(cj .ok)" = true ] && [ "$(cj ".viewer")" = null ]'; done
+cinit; pf_pr "$PD" 1 main f.txt 3 AAA "jcronquist_pfpt"; pf_pr "$PD" 2 main f.txt 3 BBB "jcronquist_pfpt[bot]"; pf_pr "$PD" 3 main g.txt 1 C "a_b_c"; fresh; cpass
+check "author: an EMU login with a _shortcode and its [bot] form are kept; a second underscore is dropped" '[ "$(cj ".prs[]|select(.n==1)|.author")" = jcronquist_pfpt ] && [ "$(cj ".prs[]|select(.n==2)|.author")" = "jcronquist_pfpt[bot]" ] && [ "$(cj ".prs[]|select(.n==3)|.author")" = null ]'
 fresh; cpass GH_VIEWER='ci[bot]'; check "viewer: ci[bot] is accepted" '[ "$(cj .viewer)" = "ci[bot]" ]'
 fresh; cpass; cpass GH_FAIL=viewer; check "viewer: a failing gh api user keeps the last viewer and does not fail the pass" '[ $rc -eq 0 ] && [ "$(cj .viewer)" = me ] && [ "$(cj .ok)" = true ] && grep -q "^api user" "$T/gh.log"'
 fresh; cpass GH_FAIL=viewer; check "viewer: failing from the start leaves it out and the pass still works" '[ $rc -eq 0 ] && [ "$(cj .viewer)" = null ] && [ "$(cj .ok)" = true ]'
